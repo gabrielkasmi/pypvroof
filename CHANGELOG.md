@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Theil-Sen: no more numpy `RuntimeWarning` (divide by zero / invalid value)
+  on degenerate pixel subsets; their gradients were already discarded.
+
 ## 0.2.1 (2026-11-27)
 
 - Licence: the LICENSE file now holds the MIT licence, as declared in the

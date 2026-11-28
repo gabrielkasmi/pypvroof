@@ -142,7 +142,10 @@ def _subset_gradients(x, y, z, p, rng):
         spread = np.abs(nrm[:, 2]) / 2.0  # projected triangle area
         ok = spread >= p.min_subset_spread
         nz = np.where(ok, nrm[:, 2], 1.0)
-        gx, gy = -nrm[:, 0] / nz, -nrm[:, 1] / nz
+        # degenerate subsets (nodata pixels -> NaN, vertical planes) give
+        # inf/NaN gradients, dropped by the isfinite test below
+        with np.errstate(divide="ignore", invalid="ignore"):
+            gx, gy = -nrm[:, 0] / nz, -nrm[:, 1] / nz
     else:
         C = P - P.mean(axis=1, keepdims=True)
         sxx, syy, sxy = (C[..., 0] ** 2).sum(1), (C[..., 1] ** 2).sum(1), (C[..., 0] * C[..., 1]).sum(1)
@@ -151,7 +154,8 @@ def _subset_gradients(x, y, z, p, rng):
         k = P.shape[1]
         ok = np.sqrt(np.maximum(det, 0)) / k >= p.min_subset_spread / 2
         d = np.where(ok, det, 1.0)
-        gx, gy = (syy * sxz - sxy * syz) / d, (sxx * syz - sxy * sxz) / d
+        with np.errstate(divide="ignore", invalid="ignore"):
+            gx, gy = (syy * sxz - sxy * syz) / d, (sxx * syz - sxy * sxz) / d
     gmax = np.tan(np.radians(p.search_max_tilt))
     ok &= np.isfinite(gx) & np.isfinite(gy) & (np.hypot(gx, gy) <= gmax)
     return gx[ok], gy[ok]
