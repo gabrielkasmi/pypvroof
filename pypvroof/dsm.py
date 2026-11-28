@@ -25,6 +25,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import warnings
 from dataclasses import dataclass, field
 from typing import Optional
 
@@ -36,6 +37,14 @@ from rasterio.crs import CRS
 from rasterio.transform import Affine
 from shapely.geometry import box
 from shapely.strtree import STRtree
+
+# Remote services (IGN WMS-R, some WCS) may return a GeoTIFF without
+# georeferencing; the services below rebuild the transform from the requested
+# bbox, so rasterio's warning is noise. warnings.catch_warnings() is not
+# thread safe (bulk runs read in threads): a narrow filter at import instead,
+# limited to this warning category raised by rasterio's dataset readers.
+warnings.filterwarnings("ignore", category=rasterio.errors.NotGeoreferencedWarning,
+                        module=r"rasterio\.io")
 
 OK = "ok"
 NO_COVERAGE = "no_coverage"

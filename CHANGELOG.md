@@ -4,6 +4,9 @@
 
 - Theil-Sen: no more numpy `RuntimeWarning` (divide by zero / invalid value)
   on degenerate pixel subsets; their gradients were already discarded.
+- DSM services: no more rasterio `NotGeoreferencedWarning` when a server
+  returns a GeoTIFF without georeferencing (the transform is rebuilt from the
+  requested bbox, as before).
 
 ## 0.2.1 (2026-11-27)
 
