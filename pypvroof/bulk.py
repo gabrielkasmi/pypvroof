@@ -1,10 +1,11 @@
 # -*- coding: utf-8 -*-
 """
 Bulk characterization of roof planes (tilt, azimuth) under PV polygons, from
-a DSM service and the Theil-Sen estimator.
+a DSM service and the Theil-Sen estimator, or from heuristics on the polygon
+alone (`service=None`), with the installed capacity on request.
 
-    from pypvroof import characterize_roofs, IGNLidarService
-    out = characterize_roofs("detections.parquet", IGNLidarService(), workers=8)
+    from pypvroof import characterize_roofs
+    out = characterize_roofs("detections.parquet", "fr-lidar", workers=8, capacity="clustered")
 
 The output is always a GeoDataFrame (same CRS as the input), one row per
 input polygon, or several when `split=True` and a polygon covers several roof
@@ -20,8 +21,11 @@ Statuses:
   no_coverage, service_error,
   too_large                         -> from the DSM service (see dsm.py)
   error                             -> unexpected exception (see meta_error)
+  heuristic                         -> service=None: constant tilt, azimuth
+                                       from the polygon's rectangle
 """
 
+import warnings
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import numpy as np
@@ -30,14 +34,17 @@ import geopandas as gpd
 import shapely
 from scipy import ndimage
 
-from . import dsm, theilsen
+from . import dsm, heuristics, theilsen
+from .capacity import installed_capacity
 from .geometry import to_geodataframe, reproject
 
 ERROR = "error"
+HEURISTIC = "heuristic"
 
 RESULT_COLUMNS = ["tilt", "azimuth", "status", "inspect", "surface_proj", "surface",
                   "n_pixels", "n_modes", "primary_share", "inlier_frac", "rmse",
                   "roughness", "offset_suspected", "modes"]
+OPTIONAL_COLUMNS = ["elongation", "installed_capacity"]
 
 
 def _empty(status):
@@ -126,8 +133,25 @@ def characterize_polygon(geometry, service, params=None, split=False):
     return [(geometry, _with_surfaces(result, geometry.area), meta)]
 
 
+def _heuristic_results(geoms, crs, tilt):
+    """One result per geometry from the polygon alone (constant tilt, rectangle azimuth)."""
+    gs = gpd.GeoSeries([_polygonal(g) if g is not None and not g.is_empty else None for g in geoms],
+                       crs=crs)
+    metric = gs.to_crs(gs.estimate_utm_crs()) if gs.crs.is_geographic else gs
+    az, el = heuristics.bbox_azimuth([g if g is not None else shapely.Polygon() for g in metric])
+    results = []
+    for g, a, e in zip(metric, az, el):
+        if g is None:
+            results.append([(None, _empty(ERROR), {"error": "empty geometry"})])
+            continue
+        r = dict(status=HEURISTIC, inspect=False, tilt=float(tilt), azimuth=a, elongation=e)
+        results.append([(None, _with_surfaces(r, g.area), {})])  # None: input geometry kept
+    return results
+
+
 def characterize_roofs(polygons, service="fr-lidar", *, crs=None, params=None, split=False,
-                       workers=8, id_column=None, meta_prefix="meta_", progress=None):
+                       workers=8, id_column=None, meta_prefix="meta_", progress=None,
+                       capacity=None, tilt=30.0):
     """
     Characterizes the roof planes under a set of polygons.
 
@@ -137,7 +161,9 @@ def characterize_roofs(polygons, service="fr-lidar", *, crs=None, params=None, s
         list of features / shapely geometries, or a path (GeoJSON, GeoPackage,
         (Geo)Parquet, ...). See geometry.to_geodataframe.
     service : a DSMService, a service name from pypvroof.catalog
-              ("fr-lidar", "nl-ahn"...) or a folder of GeoTIFFs
+              ("fr-lidar", "nl-ahn"...), a folder of GeoTIFFs, or None for the
+              heuristics (constant `tilt`, azimuth from the polygon's minimum
+              rotated rectangle, `elongation` column; status "heuristic")
     crs : CRS of the input when it does not carry one (default EPSG:4326)
     params : dict or TheilSenParams, estimator parameters
     split : split multimodal polygons into homogeneous parts
@@ -147,6 +173,10 @@ def characterize_roofs(polygons, service="fr-lidar", *, crs=None, params=None, s
         `parent_id` (default: the input index)
     meta_prefix : prefix of the columns holding the service metadata
     progress : optional callable(done, total)
+    capacity : None (no capacity), "constant", "linear", "clustered" or a
+        coefficient in kWp/m²: adds an `installed_capacity` column (kWp)
+        computed from `surface`, see pypvroof.capacity.installed_capacity
+    tilt : tilt (degrees) given by the heuristics (service=None only)
 
     Returns
     -------
@@ -156,8 +186,19 @@ def characterize_roofs(polygons, service="fr-lidar", *, crs=None, params=None, s
     the service metadata.
     """
     gdf = to_geodataframe(polygons, crs=crs)
-    service = dsm.get_service(service)
     in_crs = gdf.crs
+    if capacity is not None:
+        installed_capacity(1.0, capacity)  # fail early on an unknown method
+    if service is None:
+        ignored = [k for k, v in (("params", params), ("split", split)) if v]
+        if ignored:
+            warnings.warn("service=None (heuristics): {} ignored".format(", ".join(ignored)), stacklevel=2)
+        results = _heuristic_results(list(gdf.geometry.values), in_crs, tilt)
+        if progress:
+            progress(len(results), len(results))
+        return _assemble(gdf, results, id_column, meta_prefix, capacity)
+
+    service = dsm.get_service(service)
     p = theilsen.TheilSenParams.from_dict(params)
 
     def work(geom):
@@ -182,9 +223,18 @@ def characterize_roofs(polygons, service="fr-lidar", *, crs=None, params=None, s
             results[i] = work(g)
             if progress:
                 progress(i + 1, total)
+    return _assemble(gdf, results, id_column, meta_prefix, capacity)
 
+
+def _assemble(gdf, results, id_column, meta_prefix, capacity):
+    """Output GeoDataFrame from the per-polygon results [(geometry or None, result, meta), ...]."""
+    in_crs = gdf.crs
+    heuristic = any(r.get("status") == HEURISTIC for parts in results for _g, r, _m in parts)
+    # heuristics: no Theil-Sen diagnostics, the rectangle's elongation instead
+    columns = (["tilt", "azimuth", "status", "inspect", "surface_proj", "surface", "elongation"]
+               if heuristic else RESULT_COLUMNS)
     attrs = pd.DataFrame(gdf.drop(columns=gdf.geometry.name))
-    clash = set(attrs.columns) & (set(RESULT_COLUMNS) | {"parent_id", "part"})
+    clash = set(attrs.columns) & (set(RESULT_COLUMNS + OPTIONAL_COLUMNS) | {"parent_id", "part"})
     attrs = attrs.rename(columns={c: c + "_input" for c in clash})
     parent = gdf[id_column].values if id_column else gdf.index.values
 
@@ -195,9 +245,11 @@ def characterize_roofs(polygons, service="fr-lidar", *, crs=None, params=None, s
             row = dict(base)
             row["parent_id"] = parent[i]
             row["part"] = k
-            row.update({c: r.get(c) for c in RESULT_COLUMNS})
+            row.update({c: r.get(c, np.nan) for c in columns})
             row.update({meta_prefix + key: v for key, v in (m or {}).items()})
             rows.append(row)
-            out_geoms.append(g)
+            out_geoms.append(g if g is not None else gdf.geometry.values[i])
     out = gpd.GeoDataFrame(pd.DataFrame(rows), geometry=out_geoms, crs=in_crs)
+    if capacity is not None:
+        out["installed_capacity"] = installed_capacity(out["surface"].values, capacity)
     return out

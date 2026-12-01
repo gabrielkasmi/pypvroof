@@ -78,7 +78,7 @@ servers wrap the GeoTIFF in a multipart response: this is handled.
 
 ### 3. Add the entry
 
-Add an entry to `SERVICES` in [`pypvroof/catalog.py`](pypvroof/catalog.py).
+Add an entry to `SERVICES` in [`pypvroof/catalog.py`](https://github.com/gabrielkasmi/pypvroof/blob/master/pypvroof/catalog.py).
 Name it `<country code>-<product>` in lower case (e.g. `nl-ahn`, `de-nw`):
 
 ```python

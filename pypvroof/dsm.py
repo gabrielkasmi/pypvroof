@@ -202,6 +202,8 @@ class IGNLidarService(RemoteDSMService):
         of the tile containing the polygon (cached per 1 km tile)
     user_agent : User-Agent header sent to the service
 
+    Notes
+    -----
     `meta` keys: source, product, and if fetch_metadata: tile,
     date_debut_acquisition, date_fin_acquisition, date_edition, code_mission
     (or metadata_error). On errors: http_status, error.
@@ -352,6 +354,8 @@ class WCSService(RemoteDSMService):
     attribution : licence / attribution string reported in `meta`
     margin, timeout, retries, backoff, user_agent : as for IGNLidarService
 
+    Notes
+    -----
     `meta` keys: source, coverage, attribution. On errors: http_status, error.
     """
 
@@ -426,6 +430,8 @@ class STACCogService(RemoteDSMService):
     source, attribution, margin, timeout, retries, backoff, user_agent : as
         for WCSService
 
+    Notes
+    -----
     `meta` keys: source, attribution, items (ids of the items used),
     datetime (acquisition date of the items, if given).
     """
@@ -537,6 +543,8 @@ class LocalRasterService(DSMService):
     margin : metres added around the polygon bounding box
     crs : CRS to assume for rasters without one
 
+    Notes
+    -----
     `meta` keys: source ("local"), files (names of the rasters used), and
     tags (the GeoTIFF tags of the first raster, if any).
     """

@@ -1,5 +1,43 @@
 # Changelog
 
+## 0.3.0 (2026-12-01)
+
+`characterize_roofs` is now the single entry point: it covers everything
+`MetadataExtraction` did (installed capacity, heuristics without a surface
+model), on any input, with roof plane splitting.
+
+### Added
+- `characterize_roofs(..., capacity=...)`: `installed_capacity` column (kWp)
+  from the panel surface, `"constant"` (1/6.5 kWp/m²), `"linear"`,
+  `"clustered"` (calibrated on the BDPV registry, same coefficients as
+  before) or a coefficient in kWp/m²; one value per roof plane with
+  `split=True`.
+- `characterize_roofs(polygons, None, tilt=30)`: heuristics from the polygon
+  alone, without a surface model: constant tilt, azimuth from the minimum
+  rotated rectangle computed in a metric CRS, `elongation` column (long side
+  / short side, to filter squarish polygons whose azimuth is arbitrary),
+  `status = "heuristic"`.
+- `pypvroof.installed_capacity(surface, method)`, vectorized, with an
+  optional custom calibration registry (`data`).
+- `pypvroof.heuristics.bbox_azimuth(geoms)`: rectangle azimuth and elongation
+  of projected geometries.
+
+### Removed
+- `MetadataExtraction` (and the `main`, `methods` and `utils` modules). Use
+  `characterize_roofs` (`service=None` for the heuristics, `capacity=` for
+  the installed capacity) and `installed_capacity`.
+- The look-up table tilt method (`tilt-method: "lut"`, deprecated in 0.2.0)
+  and the packaged `lut_france.json`.
+
+### Changed
+- The Gradio demo computes the installed capacity with `capacity="constant"`.
+
+### Documentation
+- Documentation site (MkDocs Material, `mkdocs serve`), with an API
+  reference generated from the docstrings.
+- Roof plane extraction (`split=True`) presented on the home page and in the
+  README, with the Halle de Crémieu as an example (`docs/make_roof_planes.py`).
+
 ## 0.2.2 (2026-11-29)
 
 - Theil-Sen: no more numpy `RuntimeWarning` (divide by zero / invalid value)

@@ -16,7 +16,7 @@ from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.patches import Arc, FancyArrowPatch
 from shapely.geometry import shape
 
-from pypvroof import IGNLidarService, MetadataExtraction
+from pypvroof import IGNLidarService, characterize_roofs
 from pypvroof.bulk import _masks, characterize_polygon
 from pypvroof.geometry import reproject
 from pypvroof.theilsen import TheilSenParams
@@ -52,11 +52,9 @@ patch = ctx.patch
 t, (h, w) = patch.transform, patch.z.shape
 ext = (t.c, t.c + w * t.a, t.f + h * t.e, t.f)
 ortho = fetch_ortho((ext[0], ext[2], ext[1], ext[3]), resolution=0.1)
-row = MetadataExtraction(p={"tilt-method": "theil-sen", "azimuth-method": "theil-sen",
-                            "dsm-service": svc, "regression-type": "linear"}
-                         ).extract_all_characteristics({"type": "Feature", "properties": {},
-                                                        "geometry": poly_ll.__geo_interface__})
-lon, lat, tilt, azimuth, kwp, surface = row
+row = characterize_roofs([poly_ll], svc, capacity="linear", workers=1).iloc[0]
+tilt, azimuth, kwp, surface = row.tilt, row.azimuth, row.installed_capacity, row.surface
+lon, lat = poly_ll.centroid.x, poly_ll.centroid.y
 
 # pixels used by the fit, projected on the downslope direction
 fp = svc.fetch(geom)

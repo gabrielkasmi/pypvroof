@@ -1,0 +1,75 @@
+site_name: PyPVRoof
+site_url: https://gabrielkasmi.github.io/pypvroof/
+site_description: Tilt, azimuth and installed capacity of rooftop PV systems from their polygons
+repo_url: https://github.com/gabrielkasmi/pypvroof
+repo_name: gabrielkasmi/pypvroof
+edit_uri: edit/master/docs/
+copyright: MIT licence
+
+theme:
+  name: material
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: white
+      accent: blue
+      toggle: {icon: material/weather-night, name: Dark mode}
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: black
+      accent: blue
+      toggle: {icon: material/weather-sunny, name: Light mode}
+  features:
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - content.code.copy
+    - search.highlight
+  icon:
+    logo: material/solar-panel
+
+nav:
+  - Home: index.md
+  - Getting started:
+      - Installation: installation.md
+      - Quickstart: quickstart.md
+  - User guide:
+      - Methods: methods.md
+      - Surface model services: services.md
+      - Bulk characterization: guide/bulk.md
+      - Theil-Sen estimator: guide/theilsen.md
+      - Visual checks and demo: guide/visualization.md
+  - Reference:
+      - API reference: reference.md
+  - Contributing: contributing.md
+  - Changelog: changelog.md
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc: {permalink: true}
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.highlight: {anchor_linenums: true}
+  - pymdownx.inlinehilite
+  - pymdownx.tabbed: {alternate_style: true}
+  - pymdownx.snippets: {base_path: ["."], check_paths: true}
+
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: ["."]
+          options:
+            docstring_style: numpy
+            show_source: true
+            show_root_heading: true
+            show_root_full_path: false
+            members_order: source
+            heading_level: 3
+            separate_signature: true
+            show_signature_annotations: true
+            filters: ["!^_"]

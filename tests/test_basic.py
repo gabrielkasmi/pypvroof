@@ -1,61 +1,42 @@
 """
-Basic tests for pypvroof
+Basic tests for pypvroof: package API, installed capacity.
 """
 import math
-import unittest
 
-from pypvroof import MetadataExtraction
+import numpy as np
+import pytest
 
-
-def _feature(lon, lat, d=0.0001):
-    return {
-        "type": "Feature",
-        "geometry": {
-            "type": "Polygon",
-            "coordinates": [[[lon, lat], [lon + d, lat], [lon + d, lat + d / 2],
-                             [lon, lat + d / 2], [lon, lat]]],
-        },
-    }
+import pypvroof
+from pypvroof import installed_capacity
+from pypvroof.capacity import registry
 
 
-class TestMetadataExtraction(unittest.TestCase):
-    def setUp(self):
-        self.params = {
-            "azimuth-method": "bounding-box",
-            "tilt-method": "constant",
-            "regression-type": "constant",
-            "constant-tilt": 30,
-            "default-coefficient": 1 / 6.5,
-        }
-        self.polygon = _feature(2.35, 48.85)
-
-    def test_initialization(self):
-        self.assertIsNotNone(MetadataExtraction(p=self.params))
-
-    def test_extract_all_characteristics(self):
-        lon, lat, tilt, az, kwp, surface = MetadataExtraction(p=self.params) \
-            .extract_all_characteristics(self.polygon)
-        self.assertEqual(tilt, 30)
-        self.assertTrue(surface > 0 and kwp > 0)
-
-    def test_feature_collection(self):
-        fc = {"type": "FeatureCollection", "features": [self.polygon, _feature(5.0, 45.0)]}
-        df = MetadataExtraction(p=self.params).extract_all_characteristics(fc)
-        self.assertEqual(len(df), 2)
-
-    def test_clustered_regression_uses_packaged_csv(self):
-        p = dict(self.params, **{"regression-type": "clustered", "regression-clusters": 4})
-        out = MetadataExtraction(p=p).extract_all_characteristics(self.polygon)
-        self.assertFalse(math.isnan(out[4]))
-
-    def test_lut_never_nan(self):
-        # points on the edges of / outside the LUT grid used to give NaN tilts
-        p = dict(self.params, **{"tilt-method": "lut"})
-        ext = MetadataExtraction(p=p)
-        for lon, lat in [(-5.0, 48.4), (8.2, 49.0), (3.0, 42.4), (9.5, 42.0), (-10, 60)]:
-            tilt = ext.compute_tilt(_feature(lon, lat))
-            self.assertFalse(math.isnan(tilt), (lon, lat))
+def test_public_api():
+    for name in ("characterize_roofs", "installed_capacity", "available_services", "TheilSenParams"):
+        assert hasattr(pypvroof, name)
+    assert not hasattr(pypvroof, "MetadataExtraction")
 
 
-if __name__ == '__main__':
-    unittest.main()
+def test_constant_capacity():
+    assert installed_capacity(13.0) == pytest.approx(2.0)
+    assert installed_capacity(10.0, 0.2) == pytest.approx(2.0)
+    assert installed_capacity(10.0, coefficient=0.1) == pytest.approx(1.0)
+    assert math.isnan(installed_capacity(float("nan")))
+
+
+def test_registry_capacity():
+    s = np.array([5.0, 20.0, 50.0, 1000.0])
+    lin = installed_capacity(s, "linear")
+    assert np.allclose(lin / s, lin[0] / s[0])  # one coefficient
+    clu = installed_capacity(s, "clustered")
+    assert clu.shape == s.shape and np.all(np.isfinite(clu))
+    assert len(set(np.round(clu / s, 6))) > 1  # one coefficient per surface class
+    # custom calibration data
+    data = registry().assign(kWp=lambda d: d.surface * 0.25)
+    assert np.allclose(installed_capacity(s, "linear", data=data), s * 0.25)
+    assert np.allclose(installed_capacity(s, "clustered", data=data), s * 0.25)
+
+
+def test_unknown_capacity_method():
+    with pytest.raises(ValueError):
+        installed_capacity(10.0, "lut")

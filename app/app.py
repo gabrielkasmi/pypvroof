@@ -28,6 +28,7 @@ from matplotlib.colors import LinearSegmentedColormap
 from shapely.ops import unary_union
 
 from pypvroof import characterize_roofs
+from pypvroof.capacity import DEFAULT_COEFFICIENT as KWP_PER_M2
 from pypvroof.catalog import SERVICES as CATALOG, services_at
 from pypvroof.dsm import get_service
 from pypvroof.geometry import reproject, to_geodataframe
@@ -37,7 +38,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 EXAMPLES = os.path.join(HERE, "examples", "test_polygons.geojson")
 REPO = "https://github.com/gabrielkasmi/pypvroof"
 MAX_POLYGONS = int(os.environ.get("PYPVROOF_MAX_POLYGONS", 200))  # be gentle with the services
-KWP_PER_M2 = 1 / 6.5  # installed capacity coefficient (pypvroof default)
 PART_COLORS = ["#f59f00", "#1c7ed6", "#2f9e44", "#ae3ec9", "#e8590c", "#0c8599"]
 
 AUTO = "Auto (from the location)"
@@ -59,7 +59,7 @@ STATUS_TEXT = {
 
 # -- computation --------------------------------------------------------------
 
-def characterize_auto(gdf, split):
+def characterize_auto(gdf, split, capacity=None):
     """
     Each polygon with the most specific service covering its location; when
     a service answers no_coverage, the next candidate is tried.
@@ -79,7 +79,8 @@ def characterize_auto(gdf, split):
                     {"parent_id": sub["id"].values, "part": 0, "status": "no_coverage", "service": ""},
                     geometry=sub.geometry.values, crs=sub.crs))
                 continue
-            out = characterize_roofs(sub, svc, split=split, workers=8, id_column="id").assign(service=svc)
+            out = characterize_roofs(sub, svc, split=split, workers=8, id_column="id",
+                                     capacity=capacity).assign(service=svc)
             again = {pid for pid in out.loc[out.status == "no_coverage", "parent_id"] if len(cands[pid]) > 1}
             results.append(out[~out.parent_id.isin(again)])
             retry.update({pid: cands[pid][1:] for pid in again})
@@ -95,13 +96,13 @@ def compute(gdf, service_label, split, pv=True):
         gdf["id"] = [str(i + 1) for i in range(len(gdf))]
     gdf["id"] = gdf["id"].astype(str)
     spec = SERVICES[service_label]
+    capacity = "constant" if pv else None  # installed capacity: surface x 1/6.5 kWp/m²
     if spec is None:
-        out = characterize_auto(gdf, split)
+        out = characterize_auto(gdf, split, capacity)
     else:
-        out = characterize_roofs(gdf, spec, split=split, workers=8, id_column="id").assign(service=spec)
+        out = characterize_roofs(gdf, spec, split=split, workers=8, id_column="id",
+                                 capacity=capacity).assign(service=spec)
     out["parent_id"] = out["parent_id"].astype(str)
-    if pv:
-        out["installed_capacity"] = out.get("surface", np.nan) * KWP_PER_M2
     out = out.drop(columns=["modes"], errors="ignore")
 
     names = dict(SHOWN, surface="panel surface (m²)" if pv else "surface (m²)")

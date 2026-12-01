@@ -2,6 +2,7 @@
 
 [![Try it on Hugging Face](https://huggingface.co/datasets/huggingface/badges/resolve/main/open-in-hf-spaces-md.svg)](https://huggingface.co/spaces/gabrielkasmi/pypvroof)
 [![PyPI](https://img.shields.io/pypi/v/pypvroof)](https://pypi.org/project/pypvroof/)
+[![Docs](https://img.shields.io/badge/docs-online-blue)](https://gabrielkasmi.github.io/pypvroof/)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.7586879.svg)](https://doi.org/10.5281/zenodo.7586879)
 
 PyPVRoof extracts the characteristics of rooftop PV systems from geocoded polygons.
@@ -16,6 +17,14 @@ PyPVRoof extracts the characteristics of rooftop PV systems from geocoded polygo
 <img src="https://raw.githubusercontent.com/gabrielkasmi/pypvroof/master/docs/assets/pipeline.png" width=900px alt="pypvroof pipeline: PV polygons, a service fetches the surface model under each polygon, Theil-Sen fits the roof plane(s), output characteristics with a status; without a surface model, heuristics from the polygon">
 </p>
 
+It also extracts **roof planes**: draw one polygon over a whole roof, and
+`split=True` returns one row per roof plane, with its own outline, tilt,
+azimuth and surface.
+
+<p align="center">
+<img src="https://raw.githubusercontent.com/gabrielkasmi/pypvroof/master/docs/assets/roof_planes.png" width=700px alt="A polygon drawn over the whole roof of the Halle de Crémieu (France) is multimodal; with split=True it is split into a south-facing plane (16°, 185°, 857 m²) and a north-facing plane (16°, 5°, 489 m²)">
+</p>
+
 **Try it** online on [Hugging Face Spaces](https://huggingface.co/spaces/gabrielkasmi/pypvroof):
 draw a polygon on a roof anywhere in the covered countries and get its
 characteristics on the fly, or upload a file of polygons. Locally:
@@ -23,37 +32,23 @@ characteristics on the fly, or upload a file of polygons. Locally:
 
 ## Methods
 
-### Tilt
-
-- **With a DSM:** the elevations under the polygon are fitted with a robust
-  Theil-Sen estimator: planes through random triplets of neighbouring pixels,
-  modes of their slopes (one per orientation, with as many parallel planes as
-  needed), least-squares refit on the inliers. Polygons covering several roof
-  planes with different orientations are flagged `multimodal`, or split into
-  one part per plane (`split=True`): gable roofs, but also large roofs with
-  many pans (repeated gables, sheds).
-- **Without a DSM:** a constant (30° by default, `constant-tilt`).
-
-### Azimuth
-
-- **With a DSM:** from the same Theil-Sen fit. Undefined on flat roofs
-  (`status = "flat"`, tilt under 5°).
-- **Without a DSM:** the orientation of the polygon's minimum rotated
-  rectangle, facing the side closest to south. It gives the axis of the
-  installation only, and can be wrong by 180°.
+- **Tilt and azimuth, with a DSM:** a robust Theil-Sen fit of the roof
+  plane(s) under the polygon. Polygons covering several roof planes are
+  flagged `multimodal`, or split into one row per plane (`split=True`). Flat
+  roofs (tilt under 5°) have no azimuth.
+- **Without a DSM** (`service=None`): tilt imputed with a constant (30° by
+  default), azimuth from the polygon's minimum rotated rectangle, on the side
+  closest to south (axis only, can be wrong by 180°).
+- **Installed capacity** (`capacity=`): panel surface (projected surface /
+  cos(tilt)) times a coefficient, constant (1/6.5 kWp/m²) or calibrated on
+  the BDPV registry shipped with the package (`linear`, `clustered`).
 
 Azimuths are in degrees, **0 = north, clockwise** (90 = east, 180 = south).
-
-### Installed capacity
-
-The installed capacity (kWp) is proportional to the surface of the panels: the
-projected surface of the polygon divided by the cosine of the tilt. The
-coefficient (`regression-type`) is either a constant (`default-coefficient`,
-1/6.5 kWp/m²), or calibrated on the BDPV registry shipped with the package:
-one coefficient (`linear`) or one per surface class (`clustered`).
+Details in the [documentation](https://gabrielkasmi.github.io/pypvroof/methods/).
 
 ## Covered countries
 
+<!-- --8<-- [start:services] -->
 | Country / region | Service | Product | Resolution | CRS | Protocol | Licence |
 |---|---|---|---|---|---|---|
 | France | `fr-lidar` | IGN LiDAR HD | 0.5 m | EPSG:2154 | WMS-R | Etalab 2.0 |
@@ -67,6 +62,7 @@ one coefficient (`linear`) or one per surface class (`clustered`).
 | Norway | `no` | Nasjonal høydemodell DOM | 1 m | EPSG:25833 | WCS 1.0.0 | CC BY 4.0 |
 | Switzerland | `ch-swisssurface3d` | swisstopo swissSURFACE3D | 0.5 m | EPSG:2056 | STAC + COG | swisstopo OGD |
 | Anywhere | path to a folder | your GeoTIFFs (pixel = elevation in metres) | any | any projected | local files | yours |
+<!-- --8<-- [end:services] -->
 
 Polygons can be given in any CRS. At 1 m, polygons under about 12 m² have too
 few pixels to be measured. `pypvroof.available_services()` returns this table.
@@ -96,19 +92,21 @@ the service metadata (`meta_*`, e.g. the LiDAR acquisition date). No fallback
 is applied: when a value cannot be measured, `status` says why and you choose
 what to do (another service, the heuristics...).
 
-All characteristics, including the installed capacity:
+With the installed capacity (column `installed_capacity`, kWp), and one row
+per roof plane:
 
 ```python
-from pypvroof import MetadataExtraction
-
-params = {
-    "tilt-method": "theil-sen",      # or "constant"
-    "azimuth-method": "theil-sen",   # or "bounding-box"
-    "dsm-service": "fr-lidar",            # a service from the table, or a folder of GeoTIFFs
-    "regression-type": "linear",     # or "constant", "clustered"
-}
-df = MetadataExtraction(p=params).extract_all_characteristics("detections.geojson")
+out = characterize_roofs("detections.geojson", "fr-lidar", split=True, capacity="clustered")
 ```
+
+Without a surface model, heuristics from the polygon alone (constant tilt,
+azimuth from the polygon's rectangle, `status = "heuristic"`):
+
+```python
+out = characterize_roofs("detections.geojson", None, tilt=30, capacity="constant")
+```
+
+The capacity of any panel surface: `installed_capacity(surface, "clustered")`.
 
 Visual check of a polygon (orthophoto and DSMs, `pip install "pypvroof[viz]"`):
 
@@ -117,7 +115,7 @@ from pypvroof.viz import plot_polygon
 fig = plot_polygon(polygon, services=("fr-lidar", "fr-correl"))
 ```
 
-See the [API documentation](https://github.com/gabrielkasmi/pypvroof/blob/master/docs/api.md) for all parameters and statuses.
+See the [documentation](https://gabrielkasmi.github.io/pypvroof/) for all parameters, output columns and statuses.
 
 ## Contributing: add a service
 

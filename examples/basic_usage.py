@@ -1,34 +1,24 @@
 """
-Basic usage example for pypvroof
+Basic usage of pypvroof: tilt, azimuth and installed capacity of PV polygons.
 """
-import geojson
-from pypvroof import MetadataExtraction
+from pypvroof import characterize_roofs
+
 
 def main():
-    # Example parameters dictionary
-    params = {
-        "azimuth-method": "bounding-box",
-        "tilt-method": "constant",
-        "regression-type": "constant",
-        "has-data": False,
-        "has-dem": False,
-        "constant-tilt": 30,
-        "default-coefficient": 1/(6.5)
-    }
+    path = "path/to/your/detections.geojson"  # or .gpkg, .parquet, a GeoDataFrame...
 
-    # Initialize the extractor (will use default LUT-France)
-    extraction = MetadataExtraction(p=params)
+    # measured on a surface model (here IGN LiDAR HD, France)
+    out = characterize_roofs(path, "fr-lidar", workers=8, capacity="clustered")
+    print(out[["tilt", "azimuth", "surface", "installed_capacity", "status"]])
 
-    # Load your geojson file
-    with open('path/to/your/input.geojson', 'r') as f:
-        polygons = geojson.load(f)
+    # polygons covering several roof planes: one row per plane
+    planes = characterize_roofs(path, "fr-lidar", split=True)
+    print(planes[["parent_id", "part", "tilt", "azimuth", "surface"]])
 
-    # Process a single polygon
-    polygon = polygons['features'][0]
-    
-    # Extract characteristics
-    characteristics = extraction.extract_all_characteristics(polygon)
-    print("Extracted characteristics:", characteristics)
+    # without a surface model: constant tilt, azimuth from the polygon's rectangle
+    heur = characterize_roofs(path, None, tilt=30, capacity="constant")
+    print(heur[["tilt", "azimuth", "elongation", "installed_capacity"]])
+
 
 if __name__ == "__main__":
-    main() 
+    main()

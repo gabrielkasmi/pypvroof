@@ -1,4 +1,4 @@
-"""Bulk API: inputs, outputs, metadata passthrough, MetadataExtraction integration."""
+"""Bulk API: inputs, outputs, metadata passthrough, capacity, heuristics."""
 import json
 import math
 
@@ -8,9 +8,9 @@ import pandas as pd
 import pytest
 from shapely.geometry import mapping
 
-from pypvroof import MetadataExtraction, characterize_roofs, dsm
+from pypvroof import characterize_roofs, dsm
 from pypvroof.geometry import reproject, to_geodataframe
-from pypvroof.utils import azimuth_bounding_box
+from pypvroof.heuristics import bbox_azimuth
 from synthetic import FunctionService, X0, Y0, gable, plane, rect
 
 
@@ -82,24 +82,32 @@ def test_service_failures_do_not_stop_bulk(polys):
     assert (out.status == "service_error").all() and (out.meta_http_status == 503).all()
 
 
-def test_metadata_extraction_theil_sen(polys):
-    params = {"tilt-method": "theil-sen", "azimuth-method": "theil-sen",
-              "regression-type": "constant", "dsm-service": FunctionService(plane(25, 135)),
-              "workers": 2}
-    ext = MetadataExtraction(p=params)
-    fc = {"type": "FeatureCollection",
-          "features": [{"type": "Feature", "geometry": mapping(g), "properties": {}} for g in polys]}
-    df = ext.extract_all_characteristics(fc)
-    assert len(df) == 5 and (df.status == "ok").all()
-    assert np.allclose(df.tilt, 25, atol=0.5) and np.allclose(df.azimuth, 135, atol=1.5)
-    assert np.allclose(df.installed_capacity, df.surface / 6.5)
-    lon, lat, tilt, az, kwp, surface = ext.extract_all_characteristics(fc["features"][0])
-    assert tilt == pytest.approx(25, abs=0.5)
-
-
-def test_metadata_extraction_theil_sen_needs_service():
+def test_capacity_column(polys):
+    svc = FunctionService(plane(25, 135))
+    out = characterize_roofs(polys, svc, workers=2, capacity="constant")
+    assert np.allclose(out.installed_capacity, out.surface / 6.5)
+    out = characterize_roofs(polys, svc, workers=2, capacity=0.2)
+    assert np.allclose(out.installed_capacity, out.surface * 0.2)
+    assert "installed_capacity" not in characterize_roofs(polys, svc, workers=2).columns
     with pytest.raises(ValueError):
-        MetadataExtraction(p={"tilt-method": "theil-sen"})
+        characterize_roofs(polys, svc, capacity="lut")
+
+
+def test_capacity_per_roof_plane():
+    gs = [lonlat(rect(X0, Y0, 8, 6))]
+    out = characterize_roofs(gs, FunctionService(gable(35, Y0 + 3)), split=True, capacity="constant")
+    assert len(out) == 2 and np.allclose(out.installed_capacity, out.surface / 6.5)
+
+
+def test_heuristics_without_service(polys):
+    gdf = gpd.GeoDataFrame({"id": range(5)}, geometry=polys, crs="EPSG:4326")
+    out = characterize_roofs(gdf, None, tilt=20, capacity="constant", id_column="id")
+    assert (out.status == "heuristic").all() and (out.tilt == 20).all()
+    assert np.allclose(out.azimuth, 180, atol=1) and np.allclose(out.elongation, 1.5, rtol=1e-2)
+    assert np.allclose(out.surface_proj, 24, rtol=1e-2)
+    assert np.allclose(out.surface, out.surface_proj / math.cos(math.radians(20)))
+    assert np.allclose(out.installed_capacity, out.surface / 6.5)
+    assert out.geometry.equals(gdf.geometry) and list(out.parent_id) == list(range(5))
 
 
 @pytest.mark.parametrize("angle,expected", [(0, [180]), (90, [90, 270]), (45, [135]), (-45, [225])])
@@ -109,8 +117,9 @@ def test_bounding_box_azimuth_convention(angle, expected):
     # close for a north-south rectangle: either may be returned)
     from shapely import affinity
     g = affinity.rotate(rect(X0, Y0, 8, 3), angle, origin="center")
-    az = azimuth_bounding_box(mapping(lonlat(g)))
+    [az], [el] = bbox_azimuth([g])
     assert any(abs(az - e) <= 1.0 for e in expected), az
+    assert el == pytest.approx(8 / 3)
 
 
 def test_invalid_and_unclosed_inputs(tmp_path):
@@ -135,3 +144,9 @@ def test_plot_polygon_offline():
     fig = plot_polygon(lonlat(rect(X0, Y0, 8, 6)), services=[svc, FunctionService(plane(20, 180))],
                        ortho=False)
     assert len(fig.axes) >= 2
+
+
+def test_heuristics_columns_and_ignored_args(polys):
+    with pytest.warns(UserWarning, match="split"):
+        out = characterize_roofs(polys, None, split=True)
+    assert "elongation" in out.columns and "rmse" not in out.columns and "modes" not in out.columns

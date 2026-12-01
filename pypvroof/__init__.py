@@ -1,19 +1,19 @@
 """
-pypvroof - A Python package for PV roof mapping and analysis
+pypvroof - tilt, azimuth and installed capacity of rooftop PV systems from their polygons
 """
 
-__version__ = "0.2.2"
+__version__ = "0.3.0"
 
-from .main import MetadataExtraction
 from .dsm import (DSMService, DSMPatch, FetchResult, IGNLidarService, IGNCorrelService, LocalRasterService,
                   WCSService, STACCogService, get_service)
 from .catalog import available_services
 from .theilsen import TheilSenParams
 from .bulk import characterize_roofs
+from .capacity import installed_capacity
 
 __all__ = [
-    'MetadataExtraction',
     'characterize_roofs',
+    'installed_capacity',
     'TheilSenParams',
     'DSMService',
     'DSMPatch',

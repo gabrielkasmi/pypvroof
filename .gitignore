@@ -44,3 +44,4 @@ debug.ipynb
 
 # local notebooks (hands-on, calibration), not versioned
 notebooks/
+site/

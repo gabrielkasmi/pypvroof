@@ -5,7 +5,7 @@ with open("README.md", "r", encoding="utf-8") as fh:
 
 setup(
     name="pypvroof",
-    version="0.2.2",
+    version="0.3.0",
     author="Gabriel Kasmi",
     author_email="gabriel.kasmi@minesparis.psl.eu",
     description="Characteristics (tilt, azimuth, installed capacity) of rooftop PV systems from their polygons",
@@ -14,7 +14,7 @@ setup(
     url="https://github.com/gabrielkasmi/pypvroof",
     packages=["pypvroof"],
     package_data={
-        "pypvroof": ["data/*.json", "data/*.csv"],
+        "pypvroof": ["data/*.csv"],
     },
     license="MIT",
     classifiers=[
@@ -31,11 +31,10 @@ setup(
         "rasterio>=1.3.0",
         "geopandas>=0.14.0",
         "pyarrow>=10.0",
-        "area>=1.1.0",
-        "geojson>=2.5.0",
     ],
     extras_require={
         "viz": ["matplotlib>=3.4.0", "pillow"],
         "dev": ["pytest>=6.0", "matplotlib>=3.4.0", "pillow"],
+        "docs": ["mkdocs-material>=9.5", "mkdocstrings[python]>=0.26"],
     },
 ) 
