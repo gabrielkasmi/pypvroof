@@ -2,7 +2,7 @@
 pypvroof - tilt, azimuth and installed capacity of rooftop PV systems from their polygons
 """
 
-__version__ = "0.3.0"
+__version__ = "0.3.1"
 
 from .dsm import (DSMService, DSMPatch, FetchResult, IGNLidarService, IGNCorrelService, LocalRasterService,
                   WCSService, STACCogService, get_service)

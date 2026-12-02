@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.1 (2026-12-02)
+
+Documentation only, no code change.
+
+### Changed
+- The documentation moved to Read the Docs: https://pypvroof.readthedocs.io
+  (the GitHub Pages site is discontinued). README links updated.
+
 ## 0.3.0 (2026-12-01)
 
 `characterize_roofs` is now the single entry point: it covers everything
