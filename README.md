@@ -2,7 +2,7 @@
 
 [![Try it on Hugging Face](https://huggingface.co/datasets/huggingface/badges/resolve/main/open-in-hf-spaces-md.svg)](https://huggingface.co/spaces/gabrielkasmi/pypvroof)
 [![PyPI](https://img.shields.io/pypi/v/pypvroof)](https://pypi.org/project/pypvroof/)
-[![Docs](https://img.shields.io/badge/docs-online-blue)](https://gabrielkasmi.github.io/pypvroof/)
+[![Docs](https://readthedocs.org/projects/pypvroof/badge/?version=latest)](https://pypvroof.readthedocs.io/en/latest/)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.7586879.svg)](https://doi.org/10.5281/zenodo.7586879)
 
 PyPVRoof extracts the characteristics of rooftop PV systems from geocoded polygons.
@@ -44,7 +44,7 @@ characteristics on the fly, or upload a file of polygons. Locally:
   the BDPV registry shipped with the package (`linear`, `clustered`).
 
 Azimuths are in degrees, **0 = north, clockwise** (90 = east, 180 = south).
-Details in the [documentation](https://gabrielkasmi.github.io/pypvroof/methods/).
+Details in the [documentation](https://pypvroof.readthedocs.io/en/latest/methods/).
 
 ## Covered countries
 
@@ -115,7 +115,7 @@ from pypvroof.viz import plot_polygon
 fig = plot_polygon(polygon, services=("fr-lidar", "fr-correl"))
 ```
 
-See the [documentation](https://gabrielkasmi.github.io/pypvroof/) for all parameters, output columns and statuses.
+See the [documentation](https://pypvroof.readthedocs.io/) for all parameters, output columns and statuses.
 
 ## Contributing: add a service
 

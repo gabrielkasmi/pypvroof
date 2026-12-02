@@ -1,5 +1,5 @@
 site_name: PyPVRoof
-site_url: https://gabrielkasmi.github.io/pypvroof/
+site_url: !ENV [READTHEDOCS_CANONICAL_URL, '']
 site_description: Tilt, azimuth and installed capacity of rooftop PV systems from their polygons
 repo_url: https://github.com/gabrielkasmi/pypvroof
 repo_name: gabrielkasmi/pypvroof
