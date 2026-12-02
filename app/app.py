@@ -37,6 +37,7 @@ from pypvroof.viz import ELEVATION_RAMP, fetch_ortho
 HERE = os.path.dirname(os.path.abspath(__file__))
 EXAMPLES = os.path.join(HERE, "examples", "test_polygons.geojson")
 REPO = "https://github.com/gabrielkasmi/pypvroof"
+DOCS = "https://pypvroof.readthedocs.io"
 MAX_POLYGONS = int(os.environ.get("PYPVROOF_MAX_POLYGONS", 200))  # be gentle with the services
 PART_COLORS = ["#f59f00", "#1c7ed6", "#2f9e44", "#ae3ec9", "#e8590c", "#0c8599"]
 
@@ -327,7 +328,7 @@ HOW = f"""
 3. The **installed capacity** is the surface of the panels (projected area / cos(tilt))
    times a coefficient (1/6.5 kWp/m²).
 
-Python package, documentation and citation: [{REPO.split('//')[1]}]({REPO}).
+Python package and citation: [{REPO.split('//')[1]}]({REPO}). Documentation: [{DOCS.split('//')[1]}]({DOCS}).
 """
 
 HEAD = """
@@ -492,7 +493,7 @@ HERO = f"""
   <div class="pv-links">
     <a href="{REPO}" target="_blank">GitHub</a>
     <a href="https://arxiv.org/abs/2309.07143" target="_blank">Paper</a>
-    <a href="{REPO}/blob/master/docs/api.md" target="_blank">Documentation</a>
+    <a href="{DOCS}" target="_blank">Documentation</a>
   </div>
 </div>
 """
