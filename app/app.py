@@ -468,6 +468,16 @@ CSS = """
   font-weight: 700; font-size: 12px; color: #1a1a1a;
   text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 2px #fff}
 .leaflet-tooltip.pv-tip::before {display: none}
+/* Leaflet controls follow the Gradio theme (in dark mode, Gradio's light text was drawn on Leaflet's white panels) */
+#pvmap .leaflet-control-layers, #pvmap .leaflet-control-scale-line, #pvmap .leaflet-popup-content-wrapper,
+#pvmap .leaflet-popup-tip, #pvmap .leaflet-draw-actions a {
+  background: var(--block-background-fill); color: var(--body-text-color);
+  border-color: var(--border-color-primary)}
+#pvmap .leaflet-control-layers label {color: var(--body-text-color); margin: 2px 0}
+#pvmap .leaflet-control-layers-separator {border-top-color: var(--border-color-primary)}
+#pvmap .leaflet-control-layers input[type=radio] {accent-color: var(--color-accent); width: auto; height: auto;
+  margin: 0 6px 0 0; vertical-align: middle}
+.dark #pvmap .leaflet-control-layers-toggle, .dark #pvmap .leaflet-bar a {filter: invert(0.9) hue-rotate(180deg)}
 """
 
 THEME = gr.themes.Soft(primary_hue="amber", secondary_hue="blue", neutral_hue="slate",
