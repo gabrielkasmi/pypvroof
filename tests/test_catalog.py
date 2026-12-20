@@ -9,7 +9,7 @@ import rasterio
 from rasterio.transform import from_origin
 from shapely.geometry import box
 
-from pypvroof import WCSService, available_services, get_service
+from pypvroof import ArcGISImageService, WCSService, available_services, get_service
 from pypvroof.catalog import SERVICES
 from pypvroof.dsm import RemoteDSMService
 
@@ -40,6 +40,7 @@ def test_services_at():
     assert services_at(2.18, 43.25) == ["fr-lidar", "fr-correl"]
     assert services_at(8.53, 47.39)[0] == "ch-swisssurface3d"
     assert services_at(5.10, 52.09)[0] == "nl-ahn"
+    assert services_at(-72.93, 41.31) == ["us-ct"]
     assert services_at(10.0, 40.0) == []
 
 
@@ -63,6 +64,21 @@ def test_wcs_fetch_plain_and_multipart(monkeypatch):
     monkeypatch.setattr(svc, "_get", lambda url: (200, 'multipart/related; boundary="wcs"', multipart))
     assert svc.fetch(box(100, 205, 110, 210)).status == "ok"
     monkeypatch.setattr(svc, "_get", lambda url: (200, "text/xml", b"<ExceptionReport/>"))
+    assert svc.fetch(box(100, 205, 110, 210)).status == "service_error"
+
+
+def test_arcgis_request_and_z_scale(monkeypatch):
+    svc = ArcGISImageService("https://example.org/arcgis/rest/services/dsm/ImageServer/", 6347, 1.0,
+                             z_scale=0.3048, margin=0)
+    q = urllib.parse.parse_qs(urllib.parse.urlparse(svc._url(0, 10, 5, 20, 5, 10)).query)
+    assert svc._url(0, 10, 5, 20, 5, 10).startswith("https://example.org/arcgis/rest/services/dsm/ImageServer/exportImage?")
+    assert q["bbox"] == ["0,10,5,20"] and q["bboxSR"] == q["imageSR"] == ["6347"] and q["size"] == ["5,10"]
+    assert q["pixelType"] == ["F32"] and q["f"] == ["image"]
+    tif = _geotiff(np.full((10, 20), 100.0), 100, 210, 0.5, crs="EPSG:6347")
+    monkeypatch.setattr(svc, "_get", lambda url: (200, "image/tiff", tif))
+    fr = svc.fetch(box(100, 205, 110, 210))
+    assert fr.status == "ok" and np.allclose(fr.patch.z, 30.48)
+    monkeypatch.setattr(svc, "_get", lambda url: (200, "text/html", b"<html>Error exporting image</html>"))
     assert svc.fetch(box(100, 205, 110, 210)).status == "service_error"
 
 

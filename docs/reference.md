@@ -48,6 +48,8 @@ Generated from the docstrings.
 
 ::: pypvroof.dsm.STACCogService
 
+::: pypvroof.dsm.ArcGISImageService
+
 ## Visualization
 
 ::: pypvroof.viz.plot_polygon

@@ -410,6 +410,66 @@ class WCSService(RemoteDSMService):
         return FetchResult(OK, DSMPatch(z, transform, self.crs), meta)
 
 
+class ArcGISImageService(RemoteDSMService):
+    """
+    Elevation model served by an ArcGIS ImageServer (``exportImage``), as many
+    US state and county LiDAR surfaces are. The server reprojects: the grid is
+    requested directly in `crs` at `resolution`.
+
+    Parameters
+    ----------
+    url : the ImageServer endpoint (``.../ImageServer``, without query string)
+    crs : CRS in which the grid is requested (EPSG code); polygons are
+        reprojected to it. Use a metric CRS.
+    resolution : pixel size requested (metres), about the native one
+    z_scale : factor applied to the values, e.g. 0.3048006096 for elevations
+        in US survey feet
+    grid_origin, margin, timeout, retries, backoff, user_agent : as for
+        WCSService
+    interpolation : resampling of the server (RSP_BilinearInterpolation,
+        RSP_NearestNeighbor, ...)
+    source, attribution : reported in `meta`
+    """
+
+    def __init__(self, url, crs, resolution, z_scale=1.0, grid_origin=0.0,
+                 interpolation="RSP_BilinearInterpolation", source=None, attribution=None,
+                 margin=1.0, timeout=60, retries=3, backoff=1.0, user_agent=None):
+        self.url = url.rstrip("/")
+        self.crs = CRS.from_user_input(crs)
+        self.resolution, self.grid_origin, self.margin = resolution, grid_origin, margin
+        self.z_scale, self.interpolation = float(z_scale), interpolation
+        self.source = source or "arcgis:{}".format(self.url)
+        self.attribution = attribution
+        self._init_http(timeout, retries, backoff, user_agent)
+
+    def _url(self, minx, miny, maxx, maxy, width, height):
+        epsg = self.crs.to_epsg()
+        q = [("bbox", "{},{},{},{}".format(minx, miny, maxx, maxy)), ("bboxSR", epsg), ("imageSR", epsg),
+             ("size", "{},{}".format(width, height)), ("format", "tiff"), ("pixelType", "F32"),
+             ("interpolation", self.interpolation), ("f", "image")]
+        return self.url + "/exportImage?" + urllib.parse.urlencode(q)
+
+    def fetch(self, geometry):
+        meta = {"source": self.source}
+        if self.attribution:
+            meta["attribution"] = self.attribution
+        (minx, miny, maxx, maxy), width, height = self._extent(geometry)
+        if width > self.MAX_PIXELS or height > self.MAX_PIXELS:
+            return FetchResult(TOO_LARGE, None, meta)
+        code, ctype, body = self._get(self._url(minx, miny, maxx, maxy, width, height))
+        data = self._tiff_bytes(ctype, body) if code == 200 else None
+        if data is None:   # ArcGIS answers errors as HTML or JSON with HTTP 200
+            return self._error(meta, code, body)
+        with rasterio.MemoryFile(data) as mem, mem.open() as ds:
+            z = _clean(ds.read(1), ds.nodata)
+            transform = ds.transform
+            if transform.is_identity or transform.e > 0:
+                transform = Affine((maxx - minx) / z.shape[1], 0, minx, 0, -(maxy - miny) / z.shape[0], maxy)
+        if not np.isfinite(z).any():
+            return FetchResult(NO_COVERAGE, None, meta)
+        return FetchResult(OK, DSMPatch(z * self.z_scale, transform, self.crs), meta)
+
+
 class STACCogService(RemoteDSMService):
     """
     Elevation model published as Cloud-Optimized GeoTIFF tiles indexed by a
