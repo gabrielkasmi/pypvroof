@@ -15,9 +15,9 @@ short_description: Estimate tilt, azimuth and installed capacities on-the-fly
 # pypvroof demo
 
 Tilt, azimuth and installed capacity of rooftop PV systems, measured on the
-open surface models (DSM) of European mapping agencies: France, Netherlands,
+open surface models (DSM) of European mapping agencies (France, Netherlands,
 Flanders, England, North Rhine-Westphalia, Mecklenburg-Vorpommern, Poland,
-Norway, Switzerland, and Connecticut (United States).
+Norway, Switzerland) and of Connecticut (United States).
 
 - **Draw on the map:** draw a polygon on a roof; the surface model covering the
   location is queried and the characteristics are computed on the fly. Polygons
