@@ -1,6 +1,7 @@
 """
 pypvroof demo: tilt, azimuth and installed capacity of rooftop PV systems,
-measured on open surface models (DSM) of several European countries.
+measured on open surface models (DSM) of several European countries and of
+Connecticut (United States).
 
     pip install -e ".[viz]" gradio
     python app/app.py
@@ -489,7 +490,7 @@ HERO = f"""
 <div class="pv-hero">
   <h1>PyPV<span>Roof</span></h1>
   <p>Tilt, azimuth and installed capacity of rooftop PV systems, measured on the open
-  surface models of European mapping agencies.</p>
+  surface models of European mapping agencies and of Connecticut (US).</p>
   <div class="pv-links">
     <a href="{REPO}" target="_blank">GitHub</a>
     <a href="https://arxiv.org/abs/2309.07143" target="_blank">Paper</a>

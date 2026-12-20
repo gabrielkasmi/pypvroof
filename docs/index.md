@@ -20,8 +20,8 @@ out[["parent_id", "part", "tilt", "azimuth", "surface"]]
 
 - **Inputs** — polygons (GeoJSON, GeoPackage, Parquet, GeoDataFrame, shapely...),
   in any CRS, and optionally a digital surface model (DSM).
-- **Surface models** — the open DSMs of ten European countries and regions are
-  queried on the fly ([services](services.md)); local GeoTIFFs work too.
+- **Surface models** — the open DSMs of ten European countries and regions, and
+  of Connecticut (United States), are queried on the fly ([services](services.md)); local GeoTIFFs work too.
 - **Without a DSM** — heuristics give an estimate from the polygon alone
   (`service=None`, [methods](methods.md)).
 - **Installed capacity** — on request (`capacity=`), from the panel surface.

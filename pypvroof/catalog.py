@@ -7,7 +7,8 @@ Each entry is a preset of a generic service (`WCSService`, `STACCogService`,
 or a dedicated class. Use the names with `characterize_roofs(..., service=name)`
 or `get_service(name)`; `available_services()` lists them.
 
-Adding a region is usually one entry here: a WCS (or STAC + COG) endpoint
+Adding a region is usually one entry here: a WCS (or STAC + COG, or ArcGIS
+ImageServer) endpoint
 serving elevations (metres) as GeoTIFF, its CRS, native resolution and
 licence, plus a test point on a building (used by `tests/test_catalog.py`).
 See CONTRIBUTING.md.

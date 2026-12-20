@@ -9,7 +9,8 @@ PyPVRoof extracts the characteristics of rooftop PV systems from geocoded polygo
 
 - **Outputs:** tilt, azimuth, installed capacity (plus surface and location).
 - **Inputs:** the polygons, and optionally a digital surface model (DSM). Open
-  DSMs of several European countries are queried on the fly (see
+  DSMs of several European countries and of Connecticut (United States) are
+  queried on the fly (see
   [Covered countries](#covered-countries)); local GeoTIFFs work too. Without a
   DSM, heuristics give an estimate from the polygon alone.
 
@@ -121,7 +122,8 @@ See the [documentation](https://pypvroof.readthedocs.io/) for all parameters, ou
 ## Contributing: add a service
 
 Your country is not in the table? Most national LiDAR surface models are
-published as an OGC WCS (or STAC + Cloud-Optimized GeoTIFFs), and adding one
+published as an OGC WCS (or STAC + Cloud-Optimized GeoTIFFs, or, in the United
+States, an ArcGIS ImageServer), and adding one
 is usually a single entry in [`pypvroof/catalog.py`](https://github.com/gabrielkasmi/pypvroof/blob/master/pypvroof/catalog.py).
 See [CONTRIBUTING.md](https://github.com/gabrielkasmi/pypvroof/blob/master/CONTRIBUTING.md) for the step-by-step guide, then open a
 pull request.
