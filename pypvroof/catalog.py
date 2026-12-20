@@ -2,11 +2,13 @@
 """
 Catalogue of open surface models (DSM) that can be queried on the fly.
 
-Each entry is a preset of a generic service (`WCSService`, `STACCogService`)
+Each entry is a preset of a generic service (`WCSService`, `STACCogService`,
+`ArcGISImageService`)
 or a dedicated class. Use the names with `characterize_roofs(..., service=name)`
 or `get_service(name)`; `available_services()` lists them.
 
-Adding a region is usually one entry here: a WCS (or STAC + COG) endpoint
+Adding a region is usually one entry here: a WCS (or STAC + COG, or ArcGIS
+ImageServer) endpoint
 serving elevations (metres) as GeoTIFF, its CRS, native resolution and
 licence, plus a test point on a building (used by `tests/test_catalog.py`).
 See CONTRIBUTING.md.
@@ -14,7 +16,7 @@ See CONTRIBUTING.md.
 
 from . import dsm
 
-# Each entry: kind ("wcs", "stac", "class"), human-readable fields, and the
+# Each entry: kind ("wcs", "stac", "arcgis", "class"), human-readable fields, and the
 # keyword arguments of the service. "bbox" is the approximate extent of the
 # coverage (lon_min, lat_min, lon_max, lat_max), used to pick a service from a
 # location. "test_point" is a point (x, y, in `crs`) on buildings, used by the
@@ -97,6 +99,16 @@ SERVICES = {
                        asset_filter=lambda k, a: k.endswith(".tif") and "_0.5_" in k,
                        attribution="© swisstopo"),
     },
+    "us-ct": {
+        "bbox": (-73.75, 40.95, -71.78, 42.06),
+        "kind": "arcgis", "region": "United States (Connecticut)",
+        "product": "CT ECO 2023 statewide LiDAR, maximum surface height (first-return DSM, US feet)",
+        "resolution": 1.0, "crs": 6347, "licence": "public, no restrictions (USGS acknowledgement appreciated)",
+        "test_point": (673650, 4575050),
+        "kwargs": dict(url="https://cteco.uconn.edu/ctraster/rest/services/elevation/MaxSurfaceHeight_2023/ImageServer",
+                       z_scale=0.3048006096012192,
+                       attribution="CT ECO (UConn, CT DEEP), 2023 LiDAR; U.S. Geological Survey (3DEP)"),
+    },
 }
 
 
@@ -109,6 +121,9 @@ def service(name, **overrides):
     if e["kind"] == "wcs":
         kw["resolution"] = e["resolution"]
         return dsm.WCSService(**dict(kw, **overrides))
+    if e["kind"] == "arcgis":
+        kw["resolution"] = e["resolution"]
+        return dsm.ArcGISImageService(**dict(kw, **overrides))
     return dsm.STACCogService(**dict(kw, **overrides))
 
 

@@ -9,7 +9,8 @@ PyPVRoof extracts the characteristics of rooftop PV systems from geocoded polygo
 
 - **Outputs:** tilt, azimuth, installed capacity (plus surface and location).
 - **Inputs:** the polygons, and optionally a digital surface model (DSM). Open
-  DSMs of several European countries are queried on the fly (see
+  DSMs of several European countries and of Connecticut (United States) are
+  queried on the fly (see
   [Covered countries](#covered-countries)); local GeoTIFFs work too. Without a
   DSM, heuristics give an estimate from the polygon alone.
 
@@ -61,6 +62,7 @@ Details in the [documentation](https://pypvroof.readthedocs.io/en/latest/methods
 | Poland | `pl` | GUGiK NMPT (slow, ~7 s per polygon) | 0.5 m | EPSG:2180 | WCS 1.0.0 | GUGiK |
 | Norway | `no` | Nasjonal høydemodell DOM | 1 m | EPSG:25833 | WCS 1.0.0 | CC BY 4.0 |
 | Switzerland | `ch-swisssurface3d` | swisstopo swissSURFACE3D | 0.5 m | EPSG:2056 | STAC + COG | swisstopo OGD |
+| United States (Connecticut) | `us-ct` | CT ECO 2023 LiDAR, maximum surface height | 1 m | EPSG:6347 | ArcGIS ImageServer | public, USGS acknowledgement |
 | Anywhere | path to a folder | your GeoTIFFs (pixel = elevation in metres) | any | any projected | local files | yours |
 <!-- --8<-- [end:services] -->
 
@@ -120,7 +122,8 @@ See the [documentation](https://pypvroof.readthedocs.io/) for all parameters, ou
 ## Contributing: add a service
 
 Your country is not in the table? Most national LiDAR surface models are
-published as an OGC WCS (or STAC + Cloud-Optimized GeoTIFFs), and adding one
+published as an OGC WCS (or STAC + Cloud-Optimized GeoTIFFs, or, in the United
+States, an ArcGIS ImageServer), and adding one
 is usually a single entry in [`pypvroof/catalog.py`](https://github.com/gabrielkasmi/pypvroof/blob/master/pypvroof/catalog.py).
 See [CONTRIBUTING.md](https://github.com/gabrielkasmi/pypvroof/blob/master/CONTRIBUTING.md) for the step-by-step guide, then open a
 pull request.

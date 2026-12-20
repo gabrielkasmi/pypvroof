@@ -2,10 +2,10 @@
 pypvroof - tilt, azimuth and installed capacity of rooftop PV systems from their polygons
 """
 
-__version__ = "0.3.1"
+__version__ = "0.4.0"
 
 from .dsm import (DSMService, DSMPatch, FetchResult, IGNLidarService, IGNCorrelService, LocalRasterService,
-                  WCSService, STACCogService, get_service)
+                  WCSService, STACCogService, ArcGISImageService, get_service)
 from .catalog import available_services
 from .theilsen import TheilSenParams
 from .bulk import characterize_roofs
@@ -23,6 +23,7 @@ __all__ = [
     'LocalRasterService',
     'WCSService',
     'STACCogService',
+    'ArcGISImageService',
     'get_service',
     'available_services',
 ]

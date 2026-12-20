@@ -102,7 +102,11 @@ Name it `<country code>-<product>` in lower case (e.g. `nl-ahn`, `de-nw`):
 
 For a STAC + COG service, use `"kind": "stac"` with `stac_url`, `collection`
 and an `asset_filter` selecting the GeoTIFF asset of each item (see the
-`ch-swisssurface3d` entry). If the service fits neither, write a subclass of
+`ch-swisssurface3d` entry). For an ArcGIS ImageServer (common for US state and
+county LiDAR), use `"kind": "arcgis"` with `url` (the `.../ImageServer`
+endpoint) and, for elevations in feet, `z_scale=0.3048006096` (see the `us-ct`
+entry); `crs` is the metric CRS in which the grid is requested, the server
+reprojects. If the service fits none of these, write a subclass of
 `pypvroof.dsm.RemoteDSMService` (it provides retries, grid snapping and
 GeoTIFF decoding; see `IGNLidarService`) and use `"kind": "class"`.
 

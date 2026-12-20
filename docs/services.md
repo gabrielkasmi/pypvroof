@@ -61,6 +61,12 @@ the output (`meta_*` columns) without being interpreted.
 :   Cloud-Optimized GeoTIFF tiles indexed by a STAC API; only the window
     under the polygon is read. The latest acquisition is used.
 
+`ArcGISImageService(url, crs, resolution, z_scale=1.0, ...)`
+:   Surface models served by an ArcGIS ImageServer (`exportImage`): the grid
+    is requested in `crs` (metric) at `resolution`, the server reprojects;
+    `z_scale` converts the values to metres (0.3048006096 for US survey
+    feet). Common for US state and county LiDAR.
+
 `get_service(spec, **kwargs)`
 :   Builds a service from a `DSMService` instance, a catalogue name or a folder.
 
