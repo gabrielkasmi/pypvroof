@@ -102,10 +102,11 @@ SERVICES = {
         "bbox": (-73.75, 40.95, -71.78, 42.06),
         "kind": "arcgis", "region": "United States (Connecticut)",
         "product": "CT ECO 2023 statewide LiDAR, maximum surface height (first-return DSM, US feet)",
-        "resolution": 1.0, "crs": 6347, "licence": "free (State of Connecticut, CT ECO)",
+        "resolution": 1.0, "crs": 6347, "licence": "public, no restrictions (USGS acknowledgement appreciated)",
         "test_point": (673650, 4575050),
         "kwargs": dict(url="https://cteco.uconn.edu/ctraster/rest/services/elevation/MaxSurfaceHeight_2023/ImageServer",
-                       z_scale=0.3048006096012192, attribution="CT ECO (UConn, CT DEEP), 2023 LiDAR"),
+                       z_scale=0.3048006096012192,
+                       attribution="CT ECO (UConn, CT DEEP), 2023 LiDAR; U.S. Geological Survey (3DEP)"),
     },
 }
 

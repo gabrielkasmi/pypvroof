@@ -8,7 +8,9 @@
   `z_scale` for elevations in feet. Many US state and county LiDAR surfaces
   are published this way.
 - Catalogue: `us-ct`, Connecticut, CT ECO 2023 statewide LiDAR (maximum
-  surface height, first return, in US feet, requested at 1 m in UTM 18N).
+  surface height, first return, in US feet, requested at 1 m in UTM 18N);
+  public, no restrictions, U.S. Geological Survey (3DEP) acknowledged in the
+  attribution.
 
 ## 0.3.1 (2026-12-02)
 

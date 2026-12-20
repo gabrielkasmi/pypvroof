@@ -61,7 +61,7 @@ Details in the [documentation](https://pypvroof.readthedocs.io/en/latest/methods
 | Poland | `pl` | GUGiK NMPT (slow, ~7 s per polygon) | 0.5 m | EPSG:2180 | WCS 1.0.0 | GUGiK |
 | Norway | `no` | Nasjonal høydemodell DOM | 1 m | EPSG:25833 | WCS 1.0.0 | CC BY 4.0 |
 | Switzerland | `ch-swisssurface3d` | swisstopo swissSURFACE3D | 0.5 m | EPSG:2056 | STAC + COG | swisstopo OGD |
-| United States (Connecticut) | `us-ct` | CT ECO 2023 LiDAR, maximum surface height | 1 m | EPSG:6347 | ArcGIS ImageServer | free (CT ECO) |
+| United States (Connecticut) | `us-ct` | CT ECO 2023 LiDAR, maximum surface height | 1 m | EPSG:6347 | ArcGIS ImageServer | public, USGS acknowledgement |
 | Anywhere | path to a folder | your GeoTIFFs (pixel = elevation in metres) | any | any projected | local files | yours |
 <!-- --8<-- [end:services] -->
 
