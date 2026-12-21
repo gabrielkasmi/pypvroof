@@ -79,6 +79,7 @@ SERVICES = {
         "resolution": 0.5, "crs": 2180, "licence": "free reuse (GUGiK)", "test_point": (637015, 486015),
         "kwargs": dict(url="https://mapy.geoportal.gov.pl/wss/service/PZGIK/NMPT/GRID1/WCS/DigitalSurfaceModel",
                        coverage="DSM_PL-EVRF2007-NH", version="1.0.0", timeout=90,
+                       format="image/x-aaigrid",  # the image/tiff output is a rendered 8-bit picture
                        attribution="GUGiK, geoportal.gov.pl"),
     },
     "no": {

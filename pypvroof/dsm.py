@@ -397,10 +397,16 @@ class WCSService(RemoteDSMService):
         if width > self.MAX_PIXELS or height > self.MAX_PIXELS:
             return FetchResult(TOO_LARGE, None, meta)
         code, ctype, body = self._get(self._url(minx, miny, maxx, maxy, width, height))
-        data = self._tiff_bytes(ctype, body) if code == 200 else None
+        ascii_grid = "aaigrid" in self.format.lower()
+        if code != 200:
+            data = None
+        elif ascii_grid:        # ESRI ASCII grid (float heights where the TIFF is a rendered picture)
+            data = body if body and body.lstrip()[:5].lower() == b"ncols" else None
+        else:
+            data = self._tiff_bytes(ctype, body)
         if data is None:
             return self._error(meta, code, body)
-        with rasterio.MemoryFile(data) as mem, mem.open() as ds:
+        with rasterio.MemoryFile(data, ext=".asc" if ascii_grid else ".tif") as mem, mem.open() as ds:
             z = _clean(ds.read(1), ds.nodata)
             transform = ds.transform
             if transform.is_identity or transform.e > 0:  # no / south-up georeferencing
