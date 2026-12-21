@@ -59,7 +59,7 @@ Details in the [documentation](https://pypvroof.readthedocs.io/en/latest/methods
 | United Kingdom (England) | `uk-england` | Environment Agency LiDAR composite DSM | 1 m | EPSG:27700 | WCS 2.0.1 | OGL v3 |
 | Germany (North Rhine-Westphalia) | `de-nw` | DOM1 | 1 m | EPSG:25832 | WCS 2.0.1 | dl-de/zero-2-0 |
 | Germany (Mecklenburg-Vorpommern) | `de-mv` | DOM1 | 1 m | EPSG:25833 | WCS 2.0.1 | CC BY 4.0 |
-| Poland | `pl` | GUGiK NMPT (slow, ~7 s per polygon) | 0.5 m | EPSG:2180 | WCS 1.0.0 | GUGiK |
+| Poland | `pl` | GUGiK NMPT (slow, ~20 s per polygon) | 0.5 m | EPSG:2180 | WCS 1.0.0 | GUGiK |
 | Norway | `no` | Nasjonal høydemodell DOM | 1 m | EPSG:25833 | WCS 1.0.0 | CC BY 4.0 |
 | Switzerland | `ch-swisssurface3d` | swisstopo swissSURFACE3D | 0.5 m | EPSG:2056 | STAC + COG | swisstopo OGD |
 | United States (Connecticut) | `us-ct` | CT ECO 2023 LiDAR, maximum surface height | 1 m | EPSG:6347 | ArcGIS ImageServer | public, USGS acknowledgement |

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.1 (2026-12-21)
+
+### Fixed
+- `pl` (Poland, GUGiK NMPT): heights are read as an ESRI ASCII grid
+  (`image/x-aaigrid`). The `image/tiff` of this WCS is a rendered 3-band
+  8-bit picture (heights cut to whole metres and to 0-255 m), which gave
+  flat roofs.
+
+### Added
+- `WCSService` reads `format="image/x-aaigrid"` responses (ESRI ASCII grid).
+
 ## 0.4.0 (2026-12-21)
 
 ### Added
