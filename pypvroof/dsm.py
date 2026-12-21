@@ -353,6 +353,13 @@ class WCSService(RemoteDSMService):
     source : name reported in `meta["source"]`
     attribution : licence / attribution string reported in `meta`
     margin, timeout, retries, backoff, user_agent : as for IGNLidarService
+    block : side (metres, a multiple of `resolution`) of the square blocks
+        read from the server in place of one request per polygon, for
+        servers whose response time is mostly a fixed cost per request
+        (GUGiK: ~50 s for 40 m, ~85 s for 500 m). Blocks are cached until
+        `clear()`. `characterize_roofs` reads whole only the blocks holding
+        at least two polygons (`shared_blocks`), several blocks at once; an
+        isolated polygon keeps its own request. None: one request per polygon.
 
     Notes
     -----
@@ -362,7 +369,7 @@ class WCSService(RemoteDSMService):
     def __init__(self, url, coverage, crs, resolution, grid_origin=0.0, version="2.0.1",
                  axis_labels=("x", "y"), format="image/tiff", source=None, attribution=None,
                  extra_params=None, margin=1.0, timeout=30, retries=3, backoff=1.0,
-                 user_agent=None):
+                 user_agent=None, block=None):
         if version not in ("2.0.1", "1.0.0"):
             raise ValueError("version must be 2.0.1 or 1.0.0")
         self.url, self.coverage, self.version = url, coverage, version
@@ -373,6 +380,13 @@ class WCSService(RemoteDSMService):
         self.attribution = attribution
         self.extra_params = dict(extra_params or {})
         self._init_http(timeout, retries, backoff, user_agent)
+        self.block = block
+        if block:
+            self._block_px = int(round(block / resolution))
+            if abs(self._block_px * resolution - block) > 1e-6 * block:
+                raise ValueError("block must be a multiple of the resolution")
+        self.shared_blocks = None       # blocks read whole (None: all); see characterize_roofs
+        self._blocks, self._block_locks, self._lock = {}, {}, threading.Lock()
 
     def _url(self, minx, miny, maxx, maxy, width, height):
         if self.version == "1.0.0":
@@ -389,13 +403,8 @@ class WCSService(RemoteDSMService):
         q += list(self.extra_params.items())
         return self.url + "?" + urllib.parse.urlencode(q)
 
-    def fetch(self, geometry):
-        meta = {"source": self.source, "coverage": self.coverage}
-        if self.attribution:
-            meta["attribution"] = self.attribution
-        (minx, miny, maxx, maxy), width, height = self._extent(geometry)
-        if width > self.MAX_PIXELS or height > self.MAX_PIXELS:
-            return FetchResult(TOO_LARGE, None, meta)
+    def _read(self, minx, miny, maxx, maxy, width, height, meta):
+        """(z, transform) of an extent from the server, or a FetchResult on error."""
         code, ctype, body = self._get(self._url(minx, miny, maxx, maxy, width, height))
         ascii_grid = "aaigrid" in self.format.lower()
         if code != 200:
@@ -411,6 +420,87 @@ class WCSService(RemoteDSMService):
             transform = ds.transform
             if transform.is_identity or transform.e > 0:  # no / south-up georeferencing
                 transform = Affine((maxx - minx) / z.shape[1], 0, minx, 0, -(maxy - miny) / z.shape[0], maxy)
+        return z, transform
+
+    def blocks_of(self, geometry):
+        """Blocks overlapped by the extent read for a polygon (in `self.crs`)."""
+        (minx, miny, _, _), width, height = self._extent(geometry)
+        return self._overlapped(minx, miny, width, height)
+
+    def clear(self):
+        """Forgets the blocks read so far."""
+        with self._lock:
+            self._blocks.clear()
+            self._block_locks.clear()
+
+    def _block(self, key, meta):
+        """Heights of a block (north up), read once even when asked by several threads."""
+        with self._lock:
+            if key in self._blocks:
+                return self._blocks[key]
+            lock = self._block_locks.setdefault(key, threading.Lock())
+        with lock:
+            with self._lock:
+                if key in self._blocks:
+                    return self._blocks[key]
+            n, res = self._block_px, self.resolution
+            minx, miny = self.grid_origin + key[0] * n * res, self.grid_origin + key[1] * n * res
+            got = self._read(minx, miny, minx + n * res, miny + n * res, n, n, meta)
+            if isinstance(got, FetchResult):
+                return got                      # not kept: may be transient
+            if got[0].shape != (n, n):
+                meta["error"] = "block of shape {}, {} expected".format(got[0].shape, (n, n))
+                return FetchResult(SERVICE_ERROR, None, meta)
+            z = got[0].astype(np.float32)
+            with self._lock:
+                self._blocks[key] = z
+            return z
+
+    def _overlapped(self, minx, miny, width, height):
+        n, res = self._block_px, self.resolution
+        px0 = int(round((minx - self.grid_origin) / res))
+        py0 = int(round((miny - self.grid_origin) / res))
+        return [(bi, bj) for bi in range(px0 // n, (px0 + width - 1) // n + 1)
+                for bj in range(py0 // n, (py0 + height - 1) // n + 1)]
+
+    def _shared(self, minx, miny, width, height):
+        """Whether the extent is read from blocks: all the blocks it overlaps are shared."""
+        return self.shared_blocks is None or all(
+            k in self.shared_blocks for k in self._overlapped(minx, miny, width, height))
+
+    def _from_blocks(self, minx, miny, width, height, meta):
+        """Heights of a grid-aligned extent, assembled from the blocks it overlaps."""
+        n, res = self._block_px, self.resolution
+        px0 = int(round((minx - self.grid_origin) / res))
+        py0 = int(round((miny - self.grid_origin) / res))
+        z = np.full((height, width), np.nan)
+        for bi, bj in self._overlapped(minx, miny, width, height):
+            b = self._block((bi, bj), meta)
+            if isinstance(b, FetchResult):
+                return b
+            xs, xe = max(px0, bi * n), min(px0 + width, (bi + 1) * n)
+            ys, ye = max(py0, bj * n), min(py0 + height, (bj + 1) * n)
+            # rows count down from the top: global row py sits at (top - py)
+            z[py0 + height - ye:py0 + height - ys, xs - px0:xe - px0] = \
+                b[(bj + 1) * n - ye:(bj + 1) * n - ys, xs - bi * n:xe - bi * n]
+        return z
+
+    def fetch(self, geometry):
+        meta = {"source": self.source, "coverage": self.coverage}
+        if self.attribution:
+            meta["attribution"] = self.attribution
+        (minx, miny, maxx, maxy), width, height = self._extent(geometry)
+        if width > self.MAX_PIXELS or height > self.MAX_PIXELS:
+            return FetchResult(TOO_LARGE, None, meta)
+        if self.block and self._shared(minx, miny, width, height):
+            got = self._from_blocks(minx, miny, width, height, meta)
+            if not isinstance(got, FetchResult):
+                got = got, Affine(self.resolution, 0, minx, 0, -self.resolution, maxy)
+        else:
+            got = self._read(minx, miny, maxx, maxy, width, height, meta)
+        if isinstance(got, FetchResult):
+            return got
+        z, transform = got
         if not np.isfinite(z).any():
             return FetchResult(NO_COVERAGE, None, meta)
         return FetchResult(OK, DSMPatch(z, transform, self.crs), meta)
