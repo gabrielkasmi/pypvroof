@@ -67,6 +67,19 @@ def test_wcs_fetch_plain_and_multipart(monkeypatch):
     assert svc.fetch(box(100, 205, 110, 210)).status == "service_error"
 
 
+def test_wcs_fetch_ascii_grid(monkeypatch):
+    asc = (b"ncols 4\nnrows 2\nxllcorner 100\nyllcorner 200\ncellsize 0.5\nNODATA_value -9999\n"
+           b"101.25 101.5 101.75 102\n100.25 100.5 -9999 101\n")
+    svc = WCSService("https://example.org/wcs", "dsm", 2180, 0.5, version="1.0.0", margin=0,
+                     format="image/x-aaigrid")
+    monkeypatch.setattr(svc, "_get", lambda url: (200, "image/x-aaigrid", asc))
+    fr = svc.fetch(box(100, 200, 102, 201))
+    assert fr.status == "ok" and fr.patch.z.shape == (2, 4) and fr.patch.z[0, 1] == 101.5
+    assert np.isnan(fr.patch.z[1, 2]) and fr.patch.transform.c == 100 and fr.patch.transform.f == 201
+    monkeypatch.setattr(svc, "_get", lambda url: (200, "text/xml", b"<ExceptionReport/>"))
+    assert svc.fetch(box(100, 200, 102, 201)).status == "service_error"
+
+
 def test_arcgis_request_and_z_scale(monkeypatch):
     svc = ArcGISImageService("https://example.org/arcgis/rest/services/dsm/ImageServer/", 6347, 1.0,
                              z_scale=0.3048, margin=0)
