@@ -1,5 +1,6 @@
 """DSM services: local GeoTIFFs (offline) and the IGN WMS-R (opt-in network test)."""
 import os
+import urllib.parse
 
 import numpy as np
 import pytest
@@ -7,6 +8,7 @@ import rasterio
 from rasterio.transform import from_origin
 
 from pypvroof import IGNCorrelService, IGNLidarService, LocalRasterService, characterize_roofs
+from pypvroof import dsm
 from pypvroof.dsm import get_service
 from synthetic import X0, Y0, plane, rect
 
@@ -102,3 +104,60 @@ def test_ign_correl_covers_areas_without_lidar():
     fr = IGNCorrelService().fetch(rect(704000, 7059000, 10, 10))
     assert fr.status == "ok" and fr.meta["source"] == "ign-mns-correl"
     assert fr.patch.resolution == (0.5, 0.5)
+
+
+class FakeWCS(dsm.WCSService):
+    """WCS 1.0.0 serving ESRI ASCII grids of a function, counting the requests."""
+
+    def __init__(self, func, **kw):
+        super().__init__("http://wcs.test", "dsm", 2154, 0.5, version="1.0.0",
+                         format="image/x-aaigrid", **kw)
+        self.func, self.urls = func, []
+
+    def _get(self, url):
+        import urllib.parse
+        self.urls.append(url)               # list.append is atomic
+        q = dict(urllib.parse.parse_qsl(urllib.parse.urlparse(url).query))
+        minx, miny, maxx, maxy = map(float, q["BBOX"].split(","))
+        w, h = int(q["WIDTH"]), int(q["HEIGHT"])
+        cols, rows = np.meshgrid(np.arange(w), np.arange(h))
+        z = self.func(minx + (cols + 0.5) * 0.5, maxy - (rows + 0.5) * 0.5)
+        head = "ncols {}\nnrows {}\nxllcorner {}\nyllcorner {}\ncellsize 0.5\nNODATA_value -9999\n".format(
+            w, h, minx, miny)
+        body = head + "\n".join(" ".join("{:.4f}".format(v) for v in r) for r in z)
+        return 200, "text/plain", body.encode()
+
+
+def test_wcs_blocks_give_the_same_grid_with_fewer_requests():
+    f = plane(30, 200)
+    per_polygon, by_block = FakeWCS(f), FakeWCS(f, block=50.0)
+    polys = [rect(X0 + 7 * i, Y0 + 3 * i, 6, 4) for i in range(12)]     # straddle block edges
+    for g in polys:
+        a, b = per_polygon.fetch(g), by_block.fetch(g)
+        assert a.status == b.status == "ok"
+        np.testing.assert_allclose(a.patch.z, b.patch.z, atol=1e-3)
+        assert a.patch.transform.almost_equals(b.patch.transform)
+    assert len(per_polygon.urls) == 12 and len(by_block.urls) < 12
+
+
+def test_bulk_reads_each_block_once():
+    f = plane(25, 160)
+    polys = [rect(X0 + 12 * i, Y0 + 9 * j, 6, 4) for i in range(8) for j in range(8)]
+    svc = FakeWCS(f, block=50.0)
+    out = characterize_roofs(polys, svc, crs="EPSG:2154", workers=8)
+    ref = characterize_roofs(polys, FakeWCS(f), crs="EPSG:2154", workers=8)
+    np.testing.assert_allclose(out["tilt"], ref["tilt"], atol=1e-6)
+    np.testing.assert_allclose(out["azimuth"], ref["azimuth"], atol=1e-6)
+    assert len(svc.urls) == len(set(svc.urls)) <= 9      # 100 m x 72 m over 50 m blocks
+
+
+def test_bulk_isolated_polygons_keep_their_own_request():
+    f = plane(25, 160)
+    far = [rect(X0 + 10 + 500 * i, Y0 + 10, 6, 4) for i in range(3)]     # one per block
+    near = [rect(X0 + 2010 + 8 * i, Y0 + 10, 6, 4) for i in range(4)]   # one shared block
+    svc = FakeWCS(f, block=50.0)
+    out = characterize_roofs(far + near, svc, crs="EPSG:2154", workers=4)
+    assert (out["status"] == "ok").all()
+    sizes = sorted(int(dict(urllib.parse.parse_qsl(urllib.parse.urlparse(u).query))["WIDTH"]) for u in svc.urls)
+    assert sizes == [16, 16, 16, 100]          # 3 polygon extents (8 m), 1 block of 50 m
+    assert svc.shared_blocks is None

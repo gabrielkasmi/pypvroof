@@ -27,6 +27,7 @@ Statuses:
 
 import warnings
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from itertools import zip_longest
 
 import numpy as np
 import pandas as pd
@@ -211,19 +212,54 @@ def characterize_roofs(polygons, service="fr-lidar", *, crs=None, params=None, s
     geoms = list(gdf.geometry.values)
     total = len(geoms)
     results = [None] * total
-    if workers and workers > 1:
-        with ThreadPoolExecutor(max_workers=workers) as ex:
-            futures = {ex.submit(work, g): i for i, g in enumerate(geoms)}
-            for done, fut in enumerate(as_completed(futures), start=1):
-                results[futures[fut]] = fut.result()
+    blocks = getattr(service, "block", None)
+    groups = (_block_groups(geoms, in_crs, service, 4 * max(1, workers or 1)) if blocks
+              else [list(range(total))])
+    done = 0
+    for group in groups:
+        if workers and workers > 1:
+            with ThreadPoolExecutor(max_workers=workers) as ex:
+                futures = {ex.submit(work, geoms[i]): i for i in group}
+                for fut in as_completed(futures):
+                    results[futures[fut]] = fut.result()
+                    done += 1
+                    if progress:
+                        progress(done, total)
+        else:
+            for i in group:
+                results[i] = work(geoms[i])
+                done += 1
                 if progress:
                     progress(done, total)
-    else:
-        for i, g in enumerate(geoms):
-            results[i] = work(g)
-            if progress:
-                progress(i + 1, total)
+        if blocks:
+            service.clear()
+    if blocks:
+        service.shared_blocks = None
     return _assemble(gdf, results, id_column, meta_prefix, capacity)
+
+
+def _block_groups(geoms, in_crs, service, per_group):
+    """
+    Polygon indices for a service read by blocks: groups of `per_group`
+    neighbouring blocks (the cache is cleared between groups), and within a
+    group the polygons taken from each block in turn, so that the threads
+    start by reading different blocks. Sets `service.shared_blocks`: the
+    blocks overlapped by at least two polygons, the only ones read whole (a
+    block costs about two polygon requests).
+    """
+    by_block, users = {}, {}
+    for i, g in enumerate(geoms):
+        keys = [None] if g is None or g.is_empty else service.blocks_of(reproject(g, in_crs, service.crs))
+        by_block.setdefault(keys[0], []).append(i)
+        for k in keys:
+            users[k] = users.get(k, 0) + 1
+    service.shared_blocks = {k for k, n in users.items() if k is not None and n >= 2}
+    keys = sorted(by_block, key=lambda k: (k is None, k or (0, 0)))
+    groups = []
+    for s in range(0, len(keys), per_group):
+        rows = zip_longest(*(by_block[k] for k in keys[s:s + per_group]))
+        groups.append([i for row in rows for i in row if i is not None])
+    return groups
 
 
 def _assemble(gdf, results, id_column, meta_prefix, capacity):

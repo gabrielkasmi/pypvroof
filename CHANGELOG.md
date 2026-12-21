@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.4.2 (2026-12-22)
+
+### Added
+- `WCSService(block=...)`: the surface model is read by square blocks of
+  `block` metres (cached, read once even when several threads ask for
+  them) in place of one request per polygon. `characterize_roofs` reads
+  whole the blocks overlapped by at least two polygons, several blocks at
+  once (`workers`), and clears the cache between groups of blocks; an
+  isolated polygon keeps its own request.
+
+### Changed
+- `pl` (Poland, GUGiK NMPT) reads 500 m blocks. This WCS answers in about
+  50 s whatever the size of the request (40 m: 49 s, 200 m: 65 s, 500 m:
+  86 s), so one request per polygon took hours in a city.
+
 ## 0.4.1 (2026-12-21)
 
 ### Fixed
