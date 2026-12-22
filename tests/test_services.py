@@ -161,3 +161,23 @@ def test_bulk_isolated_polygons_keep_their_own_request():
     sizes = sorted(int(dict(urllib.parse.parse_qsl(urllib.parse.urlparse(u).query))["WIDTH"]) for u in svc.urls)
     assert sizes == [16, 16, 16, 100]          # 3 polygon extents (8 m), 1 block of 50 m
     assert svc.shared_blocks is None
+
+
+def test_bulk_does_not_reread_blocks_across_groups():
+    """Regression: characterize_roofs cleared the block cache after every group while
+    _block_groups assigns each polygon by its FIRST block only, so a block overlapped
+    by polygons landing in several groups was downloaded once per group. A block must
+    be read at most once over a whole run, however many groups the zone spans."""
+    f = plane(25, 160)
+    # dense grid straddling several 50 m blocks; workers=2 -> groups of 4*2 = 8 blocks,
+    # so this zone spans several groups and blocks sit on their boundaries
+    polys = [rect(X0 + 10 * i, Y0 + 10 * j, 6, 4) for i in range(20) for j in range(20)]
+    svc = FakeWCS(f, block=50.0)
+    out = characterize_roofs(polys, svc, crs="EPSG:2154", workers=2)
+    assert (out["status"] == "ok").all()
+    counts = {}
+    for u in svc.urls:
+        bbox = dict(urllib.parse.parse_qsl(urllib.parse.urlparse(u).query))["BBOX"]
+        counts[bbox] = counts.get(bbox, 0) + 1
+    reread = {b: c for b, c in counts.items() if c > 1}
+    assert not reread, "blocks downloaded more than once: {}".format(reread)

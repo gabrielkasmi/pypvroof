@@ -227,10 +227,12 @@ def characterize_roofs(polygons, service="fr-lidar", *, crs=None, params=None, s
     total = len(geoms)
     results = [None] * total
     blocks = getattr(service, "block", None)
-    groups = (_block_groups(geoms, in_crs, service, 4 * max(1, workers or 1)) if blocks
-              else [list(range(total))])
+    if blocks:
+        groups, last_use = _block_groups(geoms, in_crs, service, 4 * max(1, workers or 1))
+    else:
+        groups, last_use = [list(range(total))], {}
     done = 0
-    for group in groups:
+    for gi, group in enumerate(groups):
         if workers and workers > 1:
             with ThreadPoolExecutor(max_workers=workers) as ex:
                 futures = {ex.submit(work, geoms[i]): i for i in group}
@@ -246,7 +248,10 @@ def characterize_roofs(polygons, service="fr-lidar", *, crs=None, params=None, s
                 if progress:
                     progress(done, total)
         if blocks:
-            service.clear()
+            # Evict only the blocks no later group overlaps, kept cached until their
+            # last use. Clearing the whole cache between groups re-downloaded the
+            # blocks straddling two groups (each read once per group it touched).
+            service.evict_blocks([k for k, lu in last_use.items() if lu <= gi])
     if blocks:
         service.shared_blocks = None
     return _assemble(gdf, results, id_column, meta_prefix, capacity)
@@ -293,25 +298,38 @@ def _lod2_results(gdf, in_crs, service, split, progress=None):
 def _block_groups(geoms, in_crs, service, per_group):
     """
     Polygon indices for a service read by blocks: groups of `per_group`
-    neighbouring blocks (the cache is cleared between groups), and within a
-    group the polygons taken from each block in turn, so that the threads
-    start by reading different blocks. Sets `service.shared_blocks`: the
-    blocks overlapped by at least two polygons, the only ones read whole (a
-    block costs about two polygon requests).
+    neighbouring blocks, and within a group the polygons taken from each block
+    in turn, so that the threads start by reading different blocks. Sets
+    `service.shared_blocks`: the blocks overlapped by at least two polygons,
+    the only ones read whole (a block costs about two polygon requests).
+
+    Returns (groups, last_use): the groups, and for each block the index of the
+    last group overlapped by it. A polygon is assigned to the group of its
+    first block but reads every block it overlaps, so a block can be needed by
+    several groups; `characterize_roofs` keeps it cached until `last_use`
+    instead of clearing the whole cache between groups (which re-downloaded
+    the blocks straddling two groups).
     """
-    by_block, users = {}, {}
+    by_block, users, poly_blocks = {}, {}, {}
     for i, g in enumerate(geoms):
         keys = [None] if g is None or g.is_empty else service.blocks_of(reproject(g, in_crs, service.crs))
+        poly_blocks[i] = keys
         by_block.setdefault(keys[0], []).append(i)
         for k in keys:
             users[k] = users.get(k, 0) + 1
     service.shared_blocks = {k for k, n in users.items() if k is not None and n >= 2}
     keys = sorted(by_block, key=lambda k: (k is None, k or (0, 0)))
-    groups = []
+    groups, last_use = [], {}
     for s in range(0, len(keys), per_group):
         rows = zip_longest(*(by_block[k] for k in keys[s:s + per_group]))
-        groups.append([i for row in rows for i in row if i is not None])
-    return groups
+        group = [i for row in rows for i in row if i is not None]
+        gi = len(groups)
+        groups.append(group)
+        for i in group:                    # groups come in order: last write wins
+            for k in poly_blocks[i]:
+                if k is not None:
+                    last_use[k] = gi
+    return groups, last_use
 
 
 def _assemble(gdf, results, id_column, meta_prefix, capacity):
