@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 (2026-12-22)
 
 ### Added
 - `LOD2Service` (`pypvroof.lod2`): roof characterization from LOD2 3D vector
