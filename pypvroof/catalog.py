@@ -3,8 +3,10 @@
 Catalogue of open surface models (DSM) that can be queried on the fly.
 
 Each entry is a preset of a generic service (`WCSService`, `STACCogService`,
-`ArcGISImageService`)
-or a dedicated class. Use the names with `characterize_roofs(..., service=name)`
+`ArcGISImageService`),
+a dedicated class, or a vector 3D building model service (`LOD2Service`,
+kind "lod2"; see pypvroof.lod2). Use the names with
+`characterize_roofs(..., service=name)`
 or `get_service(name)`; `available_services()` lists them.
 
 Adding a region is usually one entry here: a WCS (or STAC + COG, or ArcGIS
@@ -16,11 +18,11 @@ See CONTRIBUTING.md.
 
 from . import dsm
 
-# Each entry: kind ("wcs", "stac", "arcgis", "class"), human-readable fields, and the
-# keyword arguments of the service. "bbox" is the approximate extent of the
+# Each entry: kind ("wcs", "stac", "arcgis", "class", "lod2"), human-readable fields,
+# and the keyword arguments of the service. "bbox" is the approximate extent of the
 # coverage (lon_min, lat_min, lon_max, lat_max), used to pick a service from a
 # location. "test_point" is a point (x, y, in `crs`) on buildings, used by the
-# network tests.
+# network tests (raster services only).
 SERVICES = {
     "fr-lidar": {
         "bbox": (-5.3, 41.3, 9.7, 51.2),
@@ -111,6 +113,19 @@ SERVICES = {
                        z_scale=0.3048006096012192,
                        attribution="CT ECO (UConn, CT DEEP), 2023 LiDAR; U.S. Geological Survey (3DEP)"),
     },
+    # Vector 3D building models (not a raster DSM): see pypvroof.lod2. No
+    # "resolution" (vector) and no "test_point": the live raster test skips them.
+    "ee-lod2": {
+        "bbox": (21.5, 57.5, 28.5, 59.8),
+        "kind": "lod2", "region": "Estonia",
+        "product": "Maa- ja Ruumiamet LOD2 3D building models (from airborne LiDAR and ETAK)",
+        "resolution": None, "crs": 3301, "licence": "Maa- ja Ruumiamet open data (attribution)",
+        "kwargs": dict(
+            url="https://geoportaal.maaruum.ee/index.php?lang_id=2&plugin_act=otsing"
+                "&andmetyyp=hooned_lod2&dl=1&f=hooned_lod2-eesti-gdb.zip&page_id=837",
+            layer="hooned_lod2", date_column="als_aasta",
+            attribution="Maa- ja Ruumiamet (Estonian Land and Spatial Development Board), LOD2 3D buildings"),
+    },
 }
 
 
@@ -120,6 +135,9 @@ def service(name, **overrides):
     if e["kind"] == "class":
         return getattr(dsm, e["cls"])(**overrides)
     kw = dict(e["kwargs"], crs=e["crs"], source=name.lower())
+    if e["kind"] == "lod2":
+        from . import lod2
+        return lod2.LOD2Service(**dict(kw, **overrides))
     if e["kind"] == "wcs":
         kw["resolution"] = e["resolution"]
         return dsm.WCSService(**dict(kw, **overrides))

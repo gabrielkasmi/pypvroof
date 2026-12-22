@@ -98,6 +98,9 @@ def test_arcgis_request_and_z_scale(monkeypatch):
 @network
 @pytest.mark.parametrize("name", sorted(SERVICES))
 def test_live_service(name):
+    if SERVICES[name]["kind"] == "lod2":
+        pytest.skip("vector 3D service (no raster patch): covered by the offline "
+                    "tests of tests/test_lod2.py on a synthetic GeoPackage")
     x, y = SERVICES[name]["test_point"]
     fr = get_service(name).fetch(box(x - 6, y - 4, x + 6, y + 4))
     assert fr.status == "ok", fr.meta
