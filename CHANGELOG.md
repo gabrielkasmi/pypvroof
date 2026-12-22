@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- `LOD2Service` (`pypvroof.lod2`): roof characterization from LOD2 3D vector
+  building models, which are not a raster DSM. The tilt and azimuth come from
+  the roof face normals (Newell's method) instead of a Theil-Sen fit on an
+  elevation grid; walls and ground faces are filtered out, faces below 5° are
+  "flat" (no azimuth). `characterize_roofs` detects the service (`kind =
+  "vector"`) and uses a batch code path: the roof faces are read once for the
+  whole extent (pyogrio), then every polygon is intersected with them, with
+  `split=True` turning each face covering enough of a polygon into a part. The
+  measurement date (e.g. the LiDAR year) is reported in `meta_date`. Requires
+  the optional `pyogrio` dependency (`pip install pypvroof[lod2]`).
+- Catalogue: `ee-lod2`, Estonia, Maa- ja Ruumiamet LOD2 3D building models
+  (EPSG:3301, open data). The dataset (a zipped FileGDB) is downloaded and
+  unzipped once on first use into the user's cache folder (or `downloads_dir`).
+
 ## 0.4.2 (2026-12-22)
 
 ### Added

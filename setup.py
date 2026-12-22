@@ -34,7 +34,8 @@ setup(
     ],
     extras_require={
         "viz": ["matplotlib>=3.4.0", "pillow"],
-        "dev": ["pytest>=6.0", "matplotlib>=3.4.0", "pillow"],
+        "lod2": ["pyogrio>=0.10"],   # vector 3D building models (LOD2Service)
+        "dev": ["pytest>=6.0", "matplotlib>=3.4.0", "pillow", "pyogrio>=0.10"],
         "docs": ["mkdocs-material>=9.5", "mkdocstrings[python]>=0.26"],
     },
 ) 

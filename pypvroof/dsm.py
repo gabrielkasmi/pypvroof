@@ -764,13 +764,18 @@ def get_service(spec, **kwargs):
     """
     Builds a service from a specification:
       - a DSMService instance (returned as is)
+      - a lod2.LOD2Service instance (returned as is; vector 3D models, not a DSM)
       - a name from the catalogue (`pypvroof.catalog`), e.g. "fr-lidar"
         (IGNLidarService), "fr-correl" (IGNCorrelService), "nl-ahn",
-        "uk-england", "ch-swisssurface3d"; `**kwargs` override its settings
+        "uk-england", "ch-swisssurface3d", "ee-lod2" (LOD2Service); `**kwargs`
+        override its settings
       - a path to a folder -> LocalRasterService(folder, **kwargs)
     """
     from . import catalog
     if isinstance(spec, DSMService):
+        return spec
+    from .lod2 import LOD2Service
+    if isinstance(spec, LOD2Service):
         return spec
     if isinstance(spec, str) and spec.lower() in catalog.SERVICES:
         return catalog.service(spec, **kwargs)

@@ -35,7 +35,7 @@ import geopandas as gpd
 import shapely
 from scipy import ndimage
 
-from . import dsm, heuristics, theilsen
+from . import dsm, heuristics, lod2, theilsen
 from .capacity import installed_capacity
 from .geometry import to_geodataframe, reproject
 
@@ -162,9 +162,13 @@ def characterize_roofs(polygons, service="fr-lidar", *, crs=None, params=None, s
         list of features / shapely geometries, or a path (GeoJSON, GeoPackage,
         (Geo)Parquet, ...). See geometry.to_geodataframe.
     service : a DSMService, a service name from pypvroof.catalog
-              ("fr-lidar", "nl-ahn"...), a folder of GeoTIFFs, or None for the
-              heuristics (constant `tilt`, azimuth from the polygon's minimum
-              rotated rectangle, `elongation` column; status "heuristic")
+              ("fr-lidar", "nl-ahn"...), a folder of GeoTIFFs, an
+              lod2.LOD2Service (or a "lod2" catalogue name such as "ee-lod2":
+              vector 3D building models, tilt/azimuth from the roof face
+              normals instead of a raster DSM; `params` and `workers` are
+              ignored), or None for the heuristics (constant `tilt`, azimuth
+              from the polygon's minimum rotated rectangle, `elongation`
+              column; status "heuristic")
     crs : CRS of the input when it does not carry one (default EPSG:4326)
     params : dict or TheilSenParams, estimator parameters
     split : split multimodal polygons into homogeneous parts
@@ -200,6 +204,16 @@ def characterize_roofs(polygons, service="fr-lidar", *, crs=None, params=None, s
         return _assemble(gdf, results, id_column, meta_prefix, capacity)
 
     service = dsm.get_service(service)
+    if isinstance(service, lod2.LOD2Service):
+        # vector 3D building models: no elevation grid, so no Theil-Sen. The
+        # roof faces are read once for the whole extent, then every polygon is
+        # intersected with them (batch, single thread; `workers` unused).
+        if params:
+            warnings.warn("service={!r} is a vector (LOD2) service: Theil-Sen "
+                          "`params` are ignored".format(getattr(service, "source", "lod2")),
+                          stacklevel=2)
+        results = _lod2_results(gdf, in_crs, service, split, progress)
+        return _assemble(gdf, results, id_column, meta_prefix, capacity)
     p = theilsen.TheilSenParams.from_dict(params)
 
     def work(geom):
@@ -236,6 +250,44 @@ def characterize_roofs(polygons, service="fr-lidar", *, crs=None, params=None, s
     if blocks:
         service.shared_blocks = None
     return _assemble(gdf, results, id_column, meta_prefix, capacity)
+
+
+def _lod2_results(gdf, in_crs, service, split, progress=None):
+    """
+    Per-polygon results from a vector (LOD2) service, as a list (one per input
+    polygon) of lists of (geometry, result, meta), geometries in `in_crs`.
+
+    Unlike the raster path (one `fetch` per polygon, run in threads), the roof
+    faces are read once for the whole extent and every polygon is intersected
+    with them in the calling thread. Surfaces are computed here, from the part
+    areas in the metric `service.crs`, as `characterize_polygon` does.
+    """
+    geoms = list(gdf.geometry.values)
+    total = len(geoms)
+    results = [None] * total
+    todo = {}
+    for i, g in enumerate(geoms):
+        if g is None or g.is_empty:
+            results[i] = [(g, _empty(ERROR), {"error": "empty geometry"})]
+        else:
+            todo[i] = reproject(_polygonal(g), in_crs, service.crs)
+    if todo:
+        idx = list(todo)
+        sgeoms = [todo[i] for i in idx]
+        try:
+            measured = service.measure(sgeoms, split=split)
+        except Exception as e:  # a buggy service must not kill a bulk run
+            measured = [[(g, _empty(ERROR), {"error": repr(e)})] for g in sgeoms]
+        for i, parts in zip(idx, measured):
+            row_parts = []
+            for g, r, m in parts:
+                area = g.area if g is not None else np.nan  # in service.crs (metres)
+                row_parts.append((reproject(g, service.crs, in_crs) if g is not None else None,
+                                  _with_surfaces(r, area), m))
+            results[i] = row_parts
+    if progress:
+        progress(total, total)
+    return results
 
 
 def _block_groups(geoms, in_crs, service, per_group):
