@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- `characterize_roofs` with a block-read service (`WCSService(block=...)`, e.g.
+  `pl`): the block cache was cleared after every group of blocks while polygons
+  are grouped by their first block only, so a block overlapped by polygons
+  landing in several groups was downloaded once per group. Blocks are now kept
+  cached until the last group that overlaps them (`WCSService.evict_blocks`),
+  which reads each block exactly once while bounding the cache to the blocks in
+  flight. On a ~10 km dense zone this removed ~17% of redundant downloads
+  (~100 min of serial request time); peak cached blocks stay ~the group size.
+
 ## 0.5.0 (2026-12-22)
 
 ### Added

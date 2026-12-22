@@ -433,6 +433,14 @@ class WCSService(RemoteDSMService):
             self._blocks.clear()
             self._block_locks.clear()
 
+    def evict_blocks(self, keys):
+        """Forgets only the given cached blocks (those no longer needed). Called by
+        `characterize_roofs` between groups, once no later group overlaps them."""
+        with self._lock:
+            for k in keys:
+                self._blocks.pop(k, None)
+                self._block_locks.pop(k, None)
+
     def _block(self, key, meta):
         """Heights of a block (north up), read once even when asked by several threads."""
         with self._lock:
