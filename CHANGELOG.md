@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.1 (2026-12-22)
 
 ### Fixed
 - `characterize_roofs` with a block-read service (`WCSService(block=...)`, e.g.
